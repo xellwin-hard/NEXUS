@@ -143,7 +143,7 @@ namespace NexusForms
         private MapaSector mapaActual = null!;
         private List<Enemigo> enemigosActivos = new List<Enemigo>();
         private int oleada = 1;
-        private const int OLEADA_JEFE_FINAL = 3;
+        private int OleadaJefeFinal => dificultad == "EXTREMO" ? 5 : 3;
 
         // Estado de Pausa, Cámara Parallax, Jetpack y Controles 4-Direcciones
         private bool juegoPausado = false;
@@ -1258,25 +1258,27 @@ namespace NexusForms
                 TextAlign = ContentAlignment.MiddleCenter
             };
 
-            Panel pnlDif = new Panel { Location = new Point(200, 75), Size = new Size(960, 65), BackColor = Color.FromArgb(16, 22, 32) };
+            Panel pnlDif = new Panel { Location = new Point(100, 75), Size = new Size(1080, 65), BackColor = Color.FromArgb(16, 22, 32) };
             lblDificultadActual = new Label
             {
                 Text = "DIFICULTAD: INTERMEDIO (Jefe Final en Oleada 3)",
                 Font = new Font("Consolas", 10.5F, FontStyle.Bold),
                 ForeColor = Color.Gold,
                 Location = new Point(20, 20),
-                Size = new Size(560, 25)
+                Size = new Size(475, 25)
             };
 
-            Button btnFacil = CrearBotonNeon("FÁCIL", new Point(595, 14), new Size(105, 38), Color.FromArgb(80, 250, 123));
-            Button btnMedio = CrearBotonNeon("INTERMEDIO", new Point(710, 14), new Size(115, 38), Color.Gold);
-            Button btnDificil = CrearBotonNeon("DIFÍCIL", new Point(835, 14), new Size(105, 38), Color.FromArgb(255, 85, 95));
+            Button btnFacil = CrearBotonNeon("FÁCIL", new Point(500, 14), new Size(105, 38), Color.FromArgb(80, 250, 123));
+            Button btnMedio = CrearBotonNeon("INTERMEDIO", new Point(615, 14), new Size(115, 38), Color.Gold);
+            Button btnDificil = CrearBotonNeon("DIFÍCIL", new Point(740, 14), new Size(105, 38), Color.FromArgb(255, 85, 95));
+            Button btnExtremo = CrearBotonNeon("EXTREMO", new Point(855, 14), new Size(110, 38), Color.Magenta);
 
             btnFacil.Click += (s, e) => { dificultad = "FÁCIL"; multDificultad = 0.85; lblDificultadActual.Text = "DIFICULTAD: FÁCIL (Enemigos estándar)"; lblDificultadActual.ForeColor = Color.FromArgb(80, 250, 123); };
             btnMedio.Click += (s, e) => { dificultad = "INTERMEDIO"; multDificultad = 1.15; lblDificultadActual.Text = "DIFICULTAD: INTERMEDIO (Jefe Final en Oleada 3)"; lblDificultadActual.ForeColor = Color.Gold; };
             btnDificil.Click += (s, e) => { dificultad = "DIFÍCIL"; multDificultad = 1.75; lblDificultadActual.Text = "DIFICULTAD: DIFÍCIL (Jefe Gigante con Mega Ataques)"; lblDificultadActual.ForeColor = Color.FromArgb(255, 85, 95); };
+            btnExtremo.Click += (s, e) => { dificultad = "EXTREMO"; multDificultad = 2.35; lblDificultadActual.Text = "EXTREMO: 3 JEFES FINALES (OLEADAS 3, 4 Y 5)"; lblDificultadActual.ForeColor = Color.Magenta; };
 
-            pnlDif.Controls.AddRange(new Control[] { lblDificultadActual, btnFacil, btnMedio, btnDificil });
+            pnlDif.Controls.AddRange(new Control[] { lblDificultadActual, btnFacil, btnMedio, btnDificil, btnExtremo });
             pnlMapas.Controls.AddRange(new Control[] { btnVolverInicio, lblTit, pnlDif });
 
             int[,] coords = { { 200, 160 }, { 695, 160 }, { 200, 425 }, { 695, 425 } };
@@ -1488,7 +1490,7 @@ namespace NexusForms
             LogArena($"  DESPLIEGUE EN {mapa.Nombre}  |  DIFICULTAD: {dificultad}");
             LogArena("===========================================================================");
             LogArena("INFO: Recoge la Mochila Cohete (JETPACK) para volar en 4 direcciones (W/A/S/D).");
-            LogArena($"ALERTA DE SECTOR: En la Oleada {OLEADA_JEFE_FINAL} aparecerá el JEFE FINAL GIGANTE.");
+            LogArena(dificultad == "EXTREMO" ? "ALERTA EXTREMA: tres jefes consecutivos en las oleadas 3, 4 y 5." : $"ALERTA DE SECTOR: En la Oleada {OleadaJefeFinal} aparecerá el JEFE FINAL GIGANTE.");
             LogArena("");
 
             GenerarOleadaAmenazas();
@@ -1505,19 +1507,26 @@ namespace NexusForms
             float sueloY = ObtenerSueloY();
 
             // OLEADA 3: JEFE FINAL GIGANTE DEL SECTOR
-            if (oleada >= OLEADA_JEFE_FINAL)
+            if (dificultad == "EXTREMO" ? oleada >= 3 && oleada <= 5 : oleada >= OleadaJefeFinal)
             {
-                bool esAlien = mapaActual.CodigoEfecto == "GRAVEDAD" || mapaActual.CodigoEfecto == "BOSQUE";
+                bool esAlien = dificultad == "EXTREMO" ? oleada == 4 : mapaActual.CodigoEfecto == "GRAVEDAD" || mapaActual.CodigoEfecto == "BOSQUE";
                 int hpJefe = (int)((680 + (oleada * 180)) * multDificultad * (dificultad == "DIFÍCIL" ? 1.55 : 1.0));
                 int dmgJefe = (int)((24 + (oleada * 5)) * multDificultad);
 
-                string nombreJefe = mapaActual.CodigoEfecto switch
-                {
-                    "ESTATICA" => "LEVIATÁN MECHA CIBERPUNK",
-                    "BOSQUE" => "TITÁN SIMBIONTE ANCESTRAL",
-                    "RADIACION" => "COLOSO TERMONUCLEAR OMEGA",
-                    _ => "EMPERATRIZ XENOMORFA ABISAL"
-                };
+                string nombreJefe = dificultad == "EXTREMO"
+                    ? oleada switch
+                    {
+                        3 => "LEVIATÁN MECHA CIBERPUNK — FASE I",
+                        4 => "TITÁN SIMBIONTE ANCESTRAL — FASE II",
+                        _ => "EMPERATRIZ XENOMORFA ABISAL — FASE III"
+                    }
+                    : mapaActual.CodigoEfecto switch
+                    {
+                        "ESTATICA" => "LEVIATÁN MECHA CIBERPUNK",
+                        "BOSQUE" => "TITÁN SIMBIONTE ANCESTRAL",
+                        "RADIACION" => "COLOSO TERMONUCLEAR OMEGA",
+                        _ => "EMPERATRIZ XENOMORFA ABISAL"
+                    };
 
                 enemigosActivos.Add(new Enemigo
                 {
@@ -1585,7 +1594,7 @@ namespace NexusForms
                 });
             }
 
-            LogArena($"[RADAR] ¡Oleada {oleada}/{OLEADA_JEFE_FINAL}! {enemigosActivos.Count} amenazas detectadas.");
+            LogArena($"[RADAR] ¡Oleada {oleada}/{OleadaJefeFinal}! {enemigosActivos.Count} amenazas detectadas.");
         }
 
         // =========================================================================
@@ -1779,7 +1788,7 @@ namespace NexusForms
                     totalXP += en.RecompensaXP;
                 }
 
-                bool fueJefe = oleada >= OLEADA_JEFE_FINAL;
+                bool fueJefe = enemigosActivos.Exists(en => en.EsJefe);
                 LogArena(fueJefe
                     ? $"[★★★ SECTOR CONQUISTADO ★★★] ¡JEFE FINAL DERROTADO! +{totalCR} CR | +{totalXP} XP"
                     : $"[OLEADA {oleada} COMPLETADA] +{totalCR} CR | +{totalXP} XP para cada operativo.");
@@ -1955,7 +1964,7 @@ namespace NexusForms
                 btnCurar.Text = $"USAR BOTIQUÍN ({j.Botiquines}) [CURA + DETIENE SANGRADO]";
 
                 btnAtacar.Text = enemigosActivos.TrueForAll(en => !en.Vivo)
-                    ? (oleada == OLEADA_JEFE_FINAL ? "¡ENFRENTAR AL JEFE FINAL!" : $"SIGUIENTE OLEADA (OLEADA {oleada})")
+                    ? (oleada == OleadaJefeFinal ? "¡ENFRENTAR AL JEFE FINAL!" : $"SIGUIENTE OLEADA (OLEADA {oleada})")
                     : $"[{j.Entidad.Nombre}] DISPARAR {j.Arma.Nombre.ToUpper()} (-{j.Arma.CostoEnergia} EN)";
             }
 
@@ -2093,7 +2102,7 @@ namespace NexusForms
             // Encabezado HUD
             using Font fMapa = new Font("Consolas", 10F, FontStyle.Bold);
             string infoJet = JugadorEnTurno().TieneJetpack ? $"  |  JETPACK: {(int)((double)JugadorEnTurno().CombustibleJetpack / JugadorEnTurno().CombustibleJetpackMax * 100)}%" : "";
-            g.DrawString($"{mapaActual.Nombre}  |  OLEADA 0{oleada}/0{OLEADA_JEFE_FINAL}  |  AMENAZAS: {enemigosActivos.FindAll(x => x.Vivo).Count}{infoJet}", fMapa, new SolidBrush(mapaActual.ColorPrimario), 16, 12);
+            g.DrawString($"{mapaActual.Nombre}  |  OLEADA 0{oleada}/0{OleadaJefeFinal}  |  AMENAZAS: {enemigosActivos.FindAll(x => x.Vivo).Count}{infoJet}", fMapa, new SolidBrush(mapaActual.ColorPrimario), 16, 12);
 
             // 3. Ítem Mochila Cohete (Jetpack) recolectable en el mapa
             if (itemJetpack.Activo)
