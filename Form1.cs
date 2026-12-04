@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using System.Media;
 using NexusV2;
 using NexusV2.Data;
 using NexusForms.Gameplay;
@@ -185,6 +186,7 @@ namespace NexusForms
         private GameProfile perfilCampania = new();
         private int idJugadorSql = 0;
         private string misionActualId = "M01";
+        private bool sonidoActivado = true;
 
         private Label lblTextoIntro = null!;
         private string textoIntroCompleto = "";
@@ -1423,11 +1425,127 @@ namespace NexusForms
             usar.Click += (s, e) => UsarObjetoPerfilSeleccionado();
             tabInventario.Controls.AddRange(new Control[] { lstInventarioCampania, lstLogrosCampania, usar });
 
+            TabPage tabAjustes = new TabPage("AJUSTES");
+            CheckBox chkSonido = new CheckBox
+            {
+                Text = "EFECTOS DE SONIDO ACTIVADOS",
+                Checked = perfilCampania.Settings.SoundEnabled,
+                Location = new Point(35, 35),
+                Size = new Size(420, 36),
+                ForeColor = Color.Cyan,
+                BackColor = Color.Transparent,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            chkSonido.CheckedChanged += (s, e) =>
+            {
+                sonidoActivado = chkSonido.Checked;
+                perfilCampania.Settings.SoundEnabled = sonidoActivado;
+                GuardarPerfilCampania(false);
+            };
+            CheckBox chkPantallaCompleta = new CheckBox
+            {
+                Text = "PANTALLA COMPLETA",
+                Checked = perfilCampania.Settings.FullScreen,
+                Location = new Point(35, 90),
+                Size = new Size(420, 36),
+                ForeColor = Color.Gold,
+                BackColor = Color.Transparent,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            chkPantallaCompleta.CheckedChanged += (s, e) =>
+            {
+                perfilCampania.Settings.FullScreen = chkPantallaCompleta.Checked;
+                AplicarModoPantalla(chkPantallaCompleta.Checked);
+                GuardarPerfilCampania(false);
+            };
+            Label lblDifAjustes = new Label
+            {
+                Text = "DIFICULTAD PREDETERMINADA",
+                Location = new Point(35, 155),
+                Size = new Size(420, 28),
+                ForeColor = Color.White,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            ComboBox cmbDificultadAjustes = new ComboBox
+            {
+                Location = new Point(35, 195),
+                Size = new Size(320, 34),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                BackColor = Color.FromArgb(25, 32, 44),
+                ForeColor = Color.Gold,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            cmbDificultadAjustes.Items.AddRange(new object[] { "FÁCIL", "INTERMEDIO", "DIFÍCIL", "EXTREMO" });
+            cmbDificultadAjustes.SelectedItem = perfilCampania.Settings.Difficulty;
+            cmbDificultadAjustes.SelectedIndexChanged += (s, e) =>
+            {
+                if (cmbDificultadAjustes.SelectedItem is not string nueva) return;
+                perfilCampania.Settings.Difficulty = nueva;
+                dificultad = nueva;
+                multDificultad = nueva switch
+                {
+                    "FÁCIL" => 0.85,
+                    "INTERMEDIO" => 1.15,
+                    "DIFÍCIL" => 1.75,
+                    _ => 2.35
+                };
+                if (lblDificultadActual != null)
+                    lblDificultadActual.Text = "DIFICULTAD: " + nueva;
+                GuardarPerfilCampania(false);
+            };
+            Label lblAyudaAjustes = new Label
+            {
+                Text = "Los cambios se guardan en el perfil local. Los efectos de sonido utilizan los sonidos del sistema de Windows.",
+                Location = new Point(35, 255),
+                Size = new Size(850, 80),
+                ForeColor = Color.Silver,
+                Font = new Font("Consolas", 10F)
+            };
+            tabAjustes.Controls.AddRange(new Control[] { chkSonido, chkPantallaCompleta, lblDifAjustes, cmbDificultadAjustes, lblAyudaAjustes });
+
             tabs.TabPages.Add(tabCampania);
             tabs.TabPages.Add(tabTienda);
             tabs.TabPages.Add(tabInventario);
+            tabs.TabPages.Add(tabAjustes);
             pnlOperaciones.Controls.AddRange(new Control[] { titulo, lblResumenCampania, volver, tabs });
             this.Controls.Add(pnlOperaciones);
+        }
+
+        private void AplicarModoPantalla(bool pantallaCompleta)
+        {
+            if (pantallaCompleta)
+            {
+                FormBorderStyle = FormBorderStyle.None;
+                WindowState = FormWindowState.Maximized;
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                WindowState = FormWindowState.Normal;
+                Size = new Size(1280, 760);
+                StartPosition = FormStartPosition.CenterScreen;
+            }
+        }
+
+        private void ReproducirSonido(string tipo)
+        {
+            if (!sonidoActivado) return;
+            try
+            {
+                switch (tipo)
+                {
+                    case "disparo": SystemSounds.Exclamation.Play(); break;
+                    case "impacto": SystemSounds.Hand.Play(); break;
+                    case "jefe": SystemSounds.Asterisk.Play(); break;
+                    case "victoria": SystemSounds.Beep.Play(); break;
+                    case "guardar": SystemSounds.Question.Play(); break;
+                    default: SystemSounds.Beep.Play(); break;
+                }
+            }
+            catch
+            {
+                // El juego sigue funcionando aunque Windows no tenga sonidos disponibles.
+            }
         }
 
         private void CargarPerfilJugador(string nombre)
@@ -1453,6 +1571,16 @@ namespace NexusForms
             }
 
             misionActualId = perfilCampania.CurrentMissionId;
+            sonidoActivado = perfilCampania.Settings.SoundEnabled;
+            dificultad = perfilCampania.Settings.Difficulty;
+            multDificultad = dificultad switch
+            {
+                "FÁCIL" => 0.85,
+                "INTERMEDIO" => 1.15,
+                "DIFÍCIL" => 1.75,
+                _ => 2.35
+            };
+            AplicarModoPantalla(perfilCampania.Settings.FullScreen);
             ActualizarCentroOperaciones();
         }
 
@@ -1568,6 +1696,7 @@ namespace NexusForms
                     "NEXUS // LOGRO", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
             GuardarPerfilCampania(false);
+            ReproducirSonido("victoria");
             MessageBox.Show($"OPERACIÓN COMPLETADA: {CampaignService.GetMission(misionActualId)?.Title}\n" +
                 $"Recompensa: créditos y experiencia añadidos al perfil.\nSiguiente misión: {perfilCampania.CurrentMissionId}",
                 "NEXUS // CAMPAÑA", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -2020,6 +2149,7 @@ namespace NexusForms
             if (critico) danio = (int)(danio * 2.1);
 
             objetivo.Salud = Math.Max(0, objetivo.Salud - danio);
+            ReproducirSonido("disparo");
 
             float dx = (objetivo.PosX + (objetivo.EsJefe ? 45 : 20)) - (j.PosX + 42);
             float dy = (objetivo.PosY + (objetivo.EsJefe ? 50 : 25)) - (j.PosY + 26);
@@ -2157,6 +2287,7 @@ namespace NexusForms
                     framesSacudida = en.EsJefe ? 25 : 12;
                     CrearExplosionPixelArt(en.PosX + (en.EsJefe ? 55 : 24), en.PosY + (en.EsJefe ? 55 : 24), en.ColorAura, en.EsJefe ? 85 : 38);
                     LogArena($"[EXPLOSIÓN] ¡{en.Nombre} ha sido destruido!");
+                    ReproducirSonido(en.EsJefe ? "jefe" : "impacto");
                     perfilCampania.Statistics.EnemiesDefeated++;
                     if (en.EsJefe) perfilCampania.Statistics.BossesDefeated++;
                     foreach (var logro in ProgressionService.EvaluateAchievements(perfilCampania))
