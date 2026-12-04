@@ -1438,7 +1438,8 @@ namespace NexusForms
             {
                 idJugadorSql = new JugadorRepository().ObtenerOCrear(nombre);
                 GameProfile? remoto = repositorioPerfilSql.Load(idJugadorSql);
-                if (remoto != null) perfilCampania = remoto;
+                if (remoto != null && remoto.LastSavedUtc >= perfilCampania.LastSavedUtc)
+                    perfilCampania = remoto;
                 perfilCampania.PlayerName = nombre;
             }
             catch
@@ -1446,6 +1447,7 @@ namespace NexusForms
                 // SQL Server es opcional para iniciar: el perfil local permite jugar sin conexión.
             }
 
+            misionActualId = perfilCampania.CurrentMissionId;
             ActualizarCentroOperaciones();
         }
 
@@ -2148,6 +2150,8 @@ namespace NexusForms
                     if (en.EsJefe) perfilCampania.Statistics.BossesDefeated++;
                     foreach (var logro in ProgressionService.EvaluateAchievements(perfilCampania))
                         LogArena($"[LOGRO DESBLOQUEADO] {logro.Title}: +{logro.CreditReward} CR de perfil.");
+                    if (escuadron.Count > 0)
+                        escuadron[0].Creditos = perfilCampania.Credits;
                 }
             }
 
