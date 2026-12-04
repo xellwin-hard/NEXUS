@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using System.Media;
 using NexusV2;
+using NexusV2.Data;
+using NexusForms.Gameplay;
 
 namespace NexusForms
 {
@@ -55,6 +58,7 @@ namespace NexusForms
             public int NivelArma { get; set; } = 1;
             public int NivelHabilidad { get; set; } = 1;
             public int Escudo { get; set; } = 0;
+            public int EscudoPersistente { get; set; } = 0;
             public int Botiquines { get; set; } = 3;
             public int XP { get; set; } = 0;
             public int Creditos { get; set; } = 180;
@@ -143,7 +147,7 @@ namespace NexusForms
         private MapaSector mapaActual = null!;
         private List<Enemigo> enemigosActivos = new List<Enemigo>();
         private int oleada = 1;
-        private const int OLEADA_JEFE_FINAL = 3;
+        private int OleadaJefeFinal => dificultad == "EXTREMO" ? 5 : 3;
 
         // Estado de Pausa, Cámara Parallax, Jetpack y Controles 4-Direcciones
         private bool juegoPausado = false;
@@ -170,6 +174,22 @@ namespace NexusForms
         private Panel pnlHangar = null!;
         private Panel pnlMapas = null!;
         private Panel pnlArena = null!;
+        private Panel pnlOperaciones = null!;
+        private ListBox lstMisionesCampania = null!;
+        private Label lblResumenCampania = null!;
+        private Label lblDetalleMision = null!;
+        private ListBox lstTiendaCampania = null!;
+        private ListBox lstInventarioCampania = null!;
+        private ListBox lstLogrosCampania = null!;
+        private readonly GameSaveService servicioPerfilLocal = new();
+        private readonly ProfileRepository repositorioPerfilSql = new();
+        private GameProfile perfilCampania = new();
+        private int idJugadorSql = 0;
+        private string misionActualId = "M01";
+        private bool sonidoActivado = true;
+        private CheckBox chkSonidoSettings = null!;
+        private CheckBox chkPantallaCompletaSettings = null!;
+        private ComboBox cmbDificultadSettings = null!;
 
         private Label lblTextoIntro = null!;
         private string textoIntroCompleto = "";
@@ -216,6 +236,7 @@ namespace NexusForms
             ConstruirPantallaRegistro();
             ConstruirPantallaHangar();
             ConstruirPantallaMapas();
+            ConstruirPantallaOperaciones();
             ConstruirPantallaArena();
 
             IniciarMotorAnimacion();
@@ -240,6 +261,7 @@ namespace NexusForms
 
             this.KeyDown += Form1_KeyDown;
             this.KeyUp += Form1_KeyUp;
+            this.FormClosing += (s, e) => GuardarPerfilCampania(false);
         }
 
         private float ObtenerSueloY()
@@ -812,6 +834,7 @@ namespace NexusForms
             pnlHangar.Visible = false;
             pnlMapas.Visible = false;
             pnlArena.Visible = false;
+            if (pnlOperaciones != null) pnlOperaciones.Visible = false;
 
             destino.Visible = true;
             destino.BringToFront();
@@ -1075,6 +1098,7 @@ namespace NexusForms
                 esMultijugador = rb2Jugadores.Checked;
                 nombreJ1 = string.IsNullOrWhiteSpace(txtNombre1.Text) ? "LIXER" : txtNombre1.Text.Trim().ToUpper();
                 nombreJ2 = string.IsNullOrWhiteSpace(txtNombre2.Text) ? "NOVA" : txtNombre2.Text.Trim().ToUpper();
+                CargarPerfilJugador(nombreJ1);
 
                 escuadron.Clear();
                 pasoSeleccionJugador = 1;
@@ -1225,6 +1249,16 @@ namespace NexusForms
                 Clase = cls,
                 Arma = armaJugador
             });
+            if (pasoSeleccionJugador == 1)
+            {
+                escuadron[0].Creditos = perfilCampania.Credits;
+                escuadron[0].XP = perfilCampania.UpgradeExperience;
+                escuadron[0].Entidad.EnergiaMaxima += perfilCampania.BonusMaxEnergy;
+                escuadron[0].Entidad.Energia = escuadron[0].Entidad.EnergiaMaxima;
+                escuadron[0].EscudoPersistente = perfilCampania.BonusShield;
+                escuadron[0].Escudo = perfilCampania.BonusShield;
+                escuadron[0].Botiquines += perfilCampania.BonusBotiquines;
+            }
 
             if (esMultijugador && pasoSeleccionJugador == 1)
             {
@@ -1258,26 +1292,30 @@ namespace NexusForms
                 TextAlign = ContentAlignment.MiddleCenter
             };
 
-            Panel pnlDif = new Panel { Location = new Point(200, 75), Size = new Size(960, 65), BackColor = Color.FromArgb(16, 22, 32) };
+            Panel pnlDif = new Panel { Location = new Point(220, 75), Size = new Size(1080, 65), BackColor = Color.FromArgb(16, 22, 32) };
             lblDificultadActual = new Label
             {
                 Text = "DIFICULTAD: INTERMEDIO (Jefe Final en Oleada 3)",
                 Font = new Font("Consolas", 10.5F, FontStyle.Bold),
                 ForeColor = Color.Gold,
                 Location = new Point(20, 20),
-                Size = new Size(560, 25)
+                Size = new Size(475, 25)
             };
 
-            Button btnFacil = CrearBotonNeon("FÁCIL", new Point(595, 14), new Size(105, 38), Color.FromArgb(80, 250, 123));
-            Button btnMedio = CrearBotonNeon("INTERMEDIO", new Point(710, 14), new Size(115, 38), Color.Gold);
-            Button btnDificil = CrearBotonNeon("DIFÍCIL", new Point(835, 14), new Size(105, 38), Color.FromArgb(255, 85, 95));
+            Button btnFacil = CrearBotonNeon("FÁCIL", new Point(500, 14), new Size(105, 38), Color.FromArgb(80, 250, 123));
+            Button btnMedio = CrearBotonNeon("INTERMEDIO", new Point(615, 14), new Size(115, 38), Color.Gold);
+            Button btnDificil = CrearBotonNeon("DIFÍCIL", new Point(740, 14), new Size(105, 38), Color.FromArgb(255, 85, 95));
+            Button btnExtremo = CrearBotonNeon("EXTREMO", new Point(855, 14), new Size(110, 38), Color.Magenta);
 
-            btnFacil.Click += (s, e) => { dificultad = "FÁCIL"; multDificultad = 0.85; lblDificultadActual.Text = "DIFICULTAD: FÁCIL (Enemigos estándar)"; lblDificultadActual.ForeColor = Color.FromArgb(80, 250, 123); };
-            btnMedio.Click += (s, e) => { dificultad = "INTERMEDIO"; multDificultad = 1.15; lblDificultadActual.Text = "DIFICULTAD: INTERMEDIO (Jefe Final en Oleada 3)"; lblDificultadActual.ForeColor = Color.Gold; };
-            btnDificil.Click += (s, e) => { dificultad = "DIFÍCIL"; multDificultad = 1.75; lblDificultadActual.Text = "DIFICULTAD: DIFÍCIL (Jefe Gigante con Mega Ataques)"; lblDificultadActual.ForeColor = Color.FromArgb(255, 85, 95); };
+            btnFacil.Click += (s, e) => EstablecerDificultad("FÁCIL", 0.85, Color.FromArgb(80, 250, 123));
+            btnMedio.Click += (s, e) => EstablecerDificultad("INTERMEDIO", 1.15, Color.Gold);
+            btnDificil.Click += (s, e) => EstablecerDificultad("DIFÍCIL", 1.75, Color.FromArgb(255, 85, 95));
+            btnExtremo.Click += (s, e) => EstablecerDificultad("EXTREMO", 2.35, Color.Magenta);
 
-            pnlDif.Controls.AddRange(new Control[] { lblDificultadActual, btnFacil, btnMedio, btnDificil });
-            pnlMapas.Controls.AddRange(new Control[] { btnVolverInicio, lblTit, pnlDif });
+            pnlDif.Controls.AddRange(new Control[] { lblDificultadActual, btnFacil, btnMedio, btnDificil, btnExtremo });
+            Button btnOperaciones = CrearBotonNeon("CENTRO DE OPERACIONES", new Point(35, 82), new Size(200, 42), Color.FromArgb(189, 147, 249));
+            btnOperaciones.Click += (s, e) => { ActualizarCentroOperaciones(); MostrarPantalla(pnlOperaciones); };
+            pnlMapas.Controls.AddRange(new Control[] { btnVolverInicio, lblTit, pnlDif, btnOperaciones });
 
             int[,] coords = { { 200, 160 }, { 695, 160 }, { 200, 425 }, { 695, 425 } };
             for (int i = 0; i < catalogoMapas.Count; i++)
@@ -1302,6 +1340,494 @@ namespace NexusForms
             }
 
             this.Controls.Add(pnlMapas);
+        }
+
+        // =========================================================================
+        // CENTRO DE OPERACIONES: CAMPAÑA, SUMINISTROS, INVENTARIO Y LOGROS
+        // =========================================================================
+        private void ConstruirPantallaOperaciones()
+        {
+            pnlOperaciones = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(8, 12, 20), Visible = false };
+            Label titulo = new Label
+            {
+                Text = "NEXUS // CENTRO DE OPERACIONES",
+                Font = new Font("Consolas", 22F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(0, 240, 255),
+                Location = new Point(40, 22),
+                Size = new Size(900, 42)
+            };
+            lblResumenCampania = new Label
+            {
+                Text = "Perfil cargando...",
+                Font = new Font("Consolas", 11F, FontStyle.Bold),
+                ForeColor = Color.Gold,
+                Location = new Point(42, 72),
+                Size = new Size(1000, 28)
+            };
+            Button volver = CrearBotonNeon("<< VOLVER A SECTORES", new Point(1120, 25), new Size(220, 40), Color.Silver);
+            volver.Click += (s, e) => MostrarPantalla(pnlMapas);
+
+            TabControl tabs = new TabControl
+            {
+                Location = new Point(40, 115),
+                Size = new Size(1300, 690),
+                Font = new Font("Consolas", 10F, FontStyle.Bold)
+            };
+
+            TabPage tabCampania = new TabPage("CAMPAÑA");
+            lstMisionesCampania = new ListBox
+            {
+                Location = new Point(18, 18), Size = new Size(410, 540),
+                BackColor = Color.FromArgb(15, 22, 33), ForeColor = Color.Cyan,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            lstMisionesCampania.SelectedIndexChanged += (s, e) => ActualizarDetalleMision();
+            lblDetalleMision = new Label
+            {
+                Location = new Point(455, 25), Size = new Size(770, 300),
+                ForeColor = Color.White, Font = new Font("Consolas", 12F),
+                BackColor = Color.FromArgb(16, 22, 32), Padding = new Padding(18)
+            };
+            Button iniciar = CrearBotonNeon("INICIAR MISIÓN SELECCIONADA", new Point(455, 355), new Size(420, 54), Color.FromArgb(80, 250, 123));
+            iniciar.Click += (s, e) => IniciarMisionSeleccionada();
+            Button guardar = CrearBotonNeon("GUARDAR PERFIL", new Point(895, 355), new Size(300, 54), Color.Cyan);
+            guardar.Click += (s, e) => GuardarPerfilCampania(true);
+            tabCampania.Controls.AddRange(new Control[] { lstMisionesCampania, lblDetalleMision, iniciar, guardar });
+
+            TabPage tabTienda = new TabPage("SUMINISTROS");
+            lstTiendaCampania = new ListBox
+            {
+                Location = new Point(18, 18), Size = new Size(650, 540),
+                BackColor = Color.FromArgb(15, 22, 33), ForeColor = Color.Gold,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            Button comprar = CrearBotonNeon("COMPRAR SUMINISTRO", new Point(700, 35), new Size(300, 50), Color.Gold);
+            comprar.Click += (s, e) => ComprarSuministroSeleccionado();
+            Label tiendaInfo = new Label
+            {
+                Text = "Los suministros comprados se guardan en tu perfil y pueden utilizarse antes o durante una incursión.",
+                Location = new Point(700, 110), Size = new Size(480, 160),
+                ForeColor = Color.White, Font = new Font("Consolas", 11F)
+            };
+            tabTienda.Controls.AddRange(new Control[] { lstTiendaCampania, comprar, tiendaInfo });
+
+            TabPage tabInventario = new TabPage("INVENTARIO Y LOGROS");
+            lstInventarioCampania = new ListBox
+            {
+                Location = new Point(18, 18), Size = new Size(560, 520),
+                BackColor = Color.FromArgb(15, 22, 33), ForeColor = Color.Cyan,
+                Font = new Font("Consolas", 10F, FontStyle.Bold)
+            };
+            lstLogrosCampania = new ListBox
+            {
+                Location = new Point(610, 18), Size = new Size(615, 520),
+                BackColor = Color.FromArgb(15, 22, 33), ForeColor = Color.LightGreen,
+                Font = new Font("Consolas", 10F)
+            };
+            Button usar = CrearBotonNeon("USAR OBJETO SELECCIONADO", new Point(18, 555), new Size(300, 48), Color.FromArgb(80, 250, 123));
+            usar.Click += (s, e) => UsarObjetoPerfilSeleccionado();
+            tabInventario.Controls.AddRange(new Control[] { lstInventarioCampania, lstLogrosCampania, usar });
+
+            TabPage tabAjustes = new TabPage("AJUSTES");
+            chkSonidoSettings = new CheckBox
+            {
+                Text = "EFECTOS DE SONIDO ACTIVADOS",
+                Checked = perfilCampania.Settings.SoundEnabled,
+                Location = new Point(35, 35),
+                Size = new Size(420, 36),
+                ForeColor = Color.Cyan,
+                BackColor = Color.Transparent,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            chkSonidoSettings.CheckedChanged += (s, e) =>
+            {
+                sonidoActivado = chkSonidoSettings.Checked;
+                perfilCampania.Settings.SoundEnabled = sonidoActivado;
+                GuardarPerfilCampania(false);
+            };
+            chkPantallaCompletaSettings = new CheckBox
+            {
+                Text = "PANTALLA COMPLETA",
+                Checked = perfilCampania.Settings.FullScreen,
+                Location = new Point(35, 90),
+                Size = new Size(420, 36),
+                ForeColor = Color.Gold,
+                BackColor = Color.Transparent,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            chkPantallaCompletaSettings.CheckedChanged += (s, e) =>
+            {
+                perfilCampania.Settings.FullScreen = chkPantallaCompletaSettings.Checked;
+                AplicarModoPantalla(chkPantallaCompletaSettings.Checked);
+                GuardarPerfilCampania(false);
+            };
+            Label lblDifAjustes = new Label
+            {
+                Text = "DIFICULTAD PREDETERMINADA",
+                Location = new Point(35, 155),
+                Size = new Size(420, 28),
+                ForeColor = Color.White,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            cmbDificultadSettings = new ComboBox
+            {
+                Location = new Point(35, 195),
+                Size = new Size(320, 34),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                BackColor = Color.FromArgb(25, 32, 44),
+                ForeColor = Color.Gold,
+                Font = new Font("Consolas", 11F, FontStyle.Bold)
+            };
+            cmbDificultadSettings.Items.AddRange(new object[] { "FÁCIL", "INTERMEDIO", "DIFÍCIL", "EXTREMO" });
+            cmbDificultadSettings.SelectedItem = perfilCampania.Settings.Difficulty;
+            cmbDificultadSettings.SelectedIndexChanged += (s, e) =>
+            {
+                if (cmbDificultadSettings.SelectedItem is not string nueva) return;
+                perfilCampania.Settings.Difficulty = nueva;
+                dificultad = nueva;
+                multDificultad = nueva switch
+                {
+                    "FÁCIL" => 0.85,
+                    "INTERMEDIO" => 1.15,
+                    "DIFÍCIL" => 1.75,
+                    _ => 2.35
+                };
+                if (lblDificultadActual != null)
+                    lblDificultadActual.Text = "DIFICULTAD: " + nueva;
+                GuardarPerfilCampania(false);
+            };
+            Label lblAyudaAjustes = new Label
+            {
+                Text = "Los cambios se guardan en el perfil local. Los efectos de sonido utilizan los sonidos del sistema de Windows.",
+                Location = new Point(35, 255),
+                Size = new Size(850, 80),
+                ForeColor = Color.Silver,
+                Font = new Font("Consolas", 10F)
+            };
+            tabAjustes.Controls.AddRange(new Control[] { chkSonidoSettings, chkPantallaCompletaSettings, lblDifAjustes, cmbDificultadSettings, lblAyudaAjustes });
+
+            tabs.TabPages.Add(tabCampania);
+            tabs.TabPages.Add(tabTienda);
+            tabs.TabPages.Add(tabInventario);
+            tabs.TabPages.Add(tabAjustes);
+            pnlOperaciones.Controls.AddRange(new Control[] { titulo, lblResumenCampania, volver, tabs });
+            this.Controls.Add(pnlOperaciones);
+        }
+
+        private void EstablecerDificultad(string nombre, double multiplicador, Color color)
+        {
+            dificultad = nombre;
+            multDificultad = multiplicador;
+            perfilCampania.Settings.Difficulty = nombre;
+            lblDificultadActual.Text = nombre == "EXTREMO"
+                ? "EXTREMO: 3 JEFES FINALES (OLEADAS 3, 4 Y 5)"
+                : "DIFICULTAD: " + nombre;
+            lblDificultadActual.ForeColor = color;
+            if (cmbDificultadSettings != null) cmbDificultadSettings.SelectedItem = nombre;
+            GuardarPerfilCampania(false);
+        }
+
+        private void AplicarModoPantalla(bool pantallaCompleta)
+        {
+            if (pantallaCompleta)
+            {
+                FormBorderStyle = FormBorderStyle.None;
+                WindowState = FormWindowState.Maximized;
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                WindowState = FormWindowState.Normal;
+                Size = new Size(1280, 760);
+                StartPosition = FormStartPosition.CenterScreen;
+            }
+        }
+
+        private void ReproducirSonido(string tipo)
+        {
+            if (!sonidoActivado) return;
+            try
+            {
+                switch (tipo)
+                {
+                    case "disparo": SystemSounds.Exclamation.Play(); break;
+                    case "impacto": SystemSounds.Hand.Play(); break;
+                    case "jefe": SystemSounds.Asterisk.Play(); break;
+                    case "victoria": SystemSounds.Beep.Play(); break;
+                    case "guardar": SystemSounds.Question.Play(); break;
+                    default: SystemSounds.Beep.Play(); break;
+                }
+            }
+            catch
+            {
+                // El juego sigue funcionando aunque Windows no tenga sonidos disponibles.
+            }
+        }
+
+        private void CargarPerfilJugador(string nombre)
+        {
+            perfilCampania = new GameProfile { PlayerName = nombre, LastSavedUtc = DateTimeOffset.MinValue };
+            idJugadorSql = 0;
+
+            var local = servicioPerfilLocal.Load(nombre);
+            if (local.Profile != null) perfilCampania = local.Profile;
+            perfilCampania.PlayerName = nombre;
+
+            try
+            {
+                idJugadorSql = new JugadorRepository().ObtenerOCrear(nombre);
+                GameProfile? remoto = repositorioPerfilSql.Load(idJugadorSql);
+                if (remoto != null && remoto.LastSavedUtc >= perfilCampania.LastSavedUtc)
+                    perfilCampania = remoto;
+                perfilCampania.PlayerName = nombre;
+            }
+            catch
+            {
+                // SQL Server es opcional para iniciar: el perfil local permite jugar sin conexión.
+            }
+
+            misionActualId = perfilCampania.CurrentMissionId;
+            sonidoActivado = perfilCampania.Settings.SoundEnabled;
+            dificultad = perfilCampania.Settings.Difficulty;
+            multDificultad = dificultad switch
+            {
+                "FÁCIL" => 0.85,
+                "INTERMEDIO" => 1.15,
+                "DIFÍCIL" => 1.75,
+                _ => 2.35
+            };
+            AplicarModoPantalla(perfilCampania.Settings.FullScreen);
+            if (chkSonidoSettings != null) chkSonidoSettings.Checked = sonidoActivado;
+            if (chkPantallaCompletaSettings != null) chkPantallaCompletaSettings.Checked = perfilCampania.Settings.FullScreen;
+            if (cmbDificultadSettings != null) cmbDificultadSettings.SelectedItem = dificultad;
+            if (lblDificultadActual != null) lblDificultadActual.Text = "DIFICULTAD: " + dificultad;
+            ActualizarCentroOperaciones();
+        }
+
+        private void ActualizarCentroOperaciones()
+        {
+            if (perfilCampania == null) perfilCampania = new GameProfile { PlayerName = nombreJ1 };
+            perfilCampania.Normalize();
+            if (lblResumenCampania != null)
+                lblResumenCampania.Text = $"{perfilCampania.PlayerName}  |  {CampaignService.GetCampaignSummary(perfilCampania)}  |  Jefes: {perfilCampania.Statistics.BossesDefeated}";
+
+            if (lstMisionesCampania != null)
+            {
+                lstMisionesCampania.Items.Clear();
+                foreach (var mision in GameCatalog.Missions)
+                {
+                    string estado = perfilCampania.CompletedMissionIds.Contains(mision.Id) ? "COMPLETADA" :
+                        ProgressionService.IsMissionUnlocked(perfilCampania, mision.Id) ? "DISPONIBLE" : "BLOQUEADA";
+                    lstMisionesCampania.Items.Add($"{mision.Id}  |  {estado}  |  {mision.Title}");
+                }
+                int index = GameCatalog.Missions.ToList().FindIndex(m => m.Id == perfilCampania.CurrentMissionId);
+                if (index >= 0) lstMisionesCampania.SelectedIndex = index;
+            }
+
+            if (lstTiendaCampania != null)
+            {
+                lstTiendaCampania.Items.Clear();
+                foreach (var item in GameCatalog.Shop)
+                    lstTiendaCampania.Items.Add($"{item.Name}  |  {item.Price} CR  |  {item.Description}");
+            }
+
+            if (lstInventarioCampania != null)
+            {
+                lstInventarioCampania.Items.Clear();
+                foreach (var item in perfilCampania.Inventory)
+                    lstInventarioCampania.Items.Add($"{item.DisplayName} x{item.Quantity} [{item.ItemId}]");
+            }
+
+            if (lstLogrosCampania != null)
+            {
+                lstLogrosCampania.Items.Clear();
+                foreach (var logro in GameCatalog.Achievements)
+                {
+                    bool obtenido = perfilCampania.UnlockedAchievementIds.Contains(logro.Id);
+                    lstLogrosCampania.Items.Add($"{(obtenido ? "[DESBLOQUEADO]" : "[PENDIENTE]")} {logro.Title} — {logro.Description}");
+                }
+            }
+        }
+
+        private void ActualizarDetalleMision()
+        {
+            if (lstMisionesCampania == null || lstMisionesCampania.SelectedIndex < 0 || lblDetalleMision == null) return;
+            var mision = GameCatalog.Missions[lstMisionesCampania.SelectedIndex];
+            bool completada = perfilCampania.CompletedMissionIds.Contains(mision.Id);
+            bool disponible = ProgressionService.IsMissionUnlocked(perfilCampania, mision.Id);
+            lblDetalleMision.Text =
+                $"{mision.Title}\n\n{mision.Briefing}\n\nOBJETIVO: {mision.Objective}\n" +
+                $"CAPÍTULO: {mision.Chapter}  |  NIVEL RECOMENDADO: {mision.RecommendedLevel}\n" +
+                $"RECOMPENSA: {mision.CreditReward} CR + {mision.ExperienceReward} XP\n\n" +
+                (completada ? "ESTADO: COMPLETADA" : disponible ? "ESTADO: DISPONIBLE" : "ESTADO: BLOQUEADA");
+        }
+
+        private void IniciarMisionSeleccionada()
+        {
+            if (lstMisionesCampania.SelectedIndex < 0) return;
+            var mision = GameCatalog.Missions[lstMisionesCampania.SelectedIndex];
+            if (perfilCampania.CompletedMissionIds.Contains(mision.Id) ||
+                !ProgressionService.IsMissionUnlocked(perfilCampania, mision.Id))
+            {
+                MessageBox.Show("Primero completa la misión anterior para desbloquear esta operación.",
+                    "NEXUS // CAMPAÑA", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            MapaSector? mapa = catalogoMapas.FirstOrDefault(m => m.CodigoEfecto == mision.SectorId);
+            if (mapa == null)
+            {
+                MessageBox.Show("El sector de esta misión no está disponible.", "NEXUS",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            misionActualId = mision.Id;
+            perfilCampania.CurrentMissionId = mision.Id;
+            perfilCampania.Statistics.MissionsStarted++;
+            GuardarPerfilCampania(false);
+            IniciarCombateEnMapa(mapa);
+        }
+
+        private void CompletarMisionCampania()
+        {
+            if (string.IsNullOrWhiteSpace(misionActualId)) return;
+            if (escuadron.Count > 0)
+            {
+                perfilCampania.Credits = escuadron[0].Creditos;
+                perfilCampania.UpgradeExperience = escuadron[0].XP;
+                perfilCampania.Statistics.LastPlayedUtc = DateTimeOffset.UtcNow;
+            }
+
+            if (!ProgressionService.CompleteMission(perfilCampania, misionActualId))
+            {
+                LogArena("[CAMPAÑA] La misión ya estaba completada o todavía está bloqueada.");
+                MostrarPantalla(pnlOperaciones);
+                ActualizarCentroOperaciones();
+                return;
+            }
+
+            if (escuadron.Count > 0)
+                escuadron[0].Creditos = perfilCampania.Credits;
+
+            var nuevosLogros = ProgressionService.EvaluateAchievements(perfilCampania);
+            foreach (var logro in nuevosLogros)
+                MessageBox.Show($"LOGRO DESBLOQUEADO: {logro.Title}\n{logro.Description}\n+{logro.CreditReward} CR",
+                    "NEXUS // LOGRO", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+            GuardarPerfilCampania(false);
+            ReproducirSonido("victoria");
+            MessageBox.Show($"OPERACIÓN COMPLETADA: {CampaignService.GetMission(misionActualId)?.Title}\n" +
+                $"Recompensa: créditos y experiencia añadidos al perfil.\nSiguiente misión: {perfilCampania.CurrentMissionId}",
+                "NEXUS // CAMPAÑA", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            ActualizarCentroOperaciones();
+            MostrarPantalla(pnlOperaciones);
+        }
+
+        private void ComprarSuministroSeleccionado()
+        {
+            if (lstTiendaCampania.SelectedIndex < 0) return;
+            if (escuadron.Count > 0) perfilCampania.Credits = escuadron[0].Creditos;
+            var item = GameCatalog.Shop[lstTiendaCampania.SelectedIndex];
+            if (!ShopService.Purchase(perfilCampania, item.Id))
+            {
+                MessageBox.Show("No tienes créditos suficientes o el artículo ya está desbloqueado.",
+                    "NEXUS // SUMINISTROS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (escuadron.Count > 0) escuadron[0].Creditos = perfilCampania.Credits;
+            GuardarPerfilCampania(false);
+            ActualizarCentroOperaciones();
+            MessageBox.Show($"{item.Name} añadido al inventario.", "NEXUS",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void UsarObjetoPerfilSeleccionado()
+        {
+            int index = lstInventarioCampania.SelectedIndex;
+            if (index < 0 || index >= perfilCampania.Inventory.Count) return;
+            var item = perfilCampania.Inventory[index];
+            if (escuadron.Count == 0)
+            {
+                MessageBox.Show("Selecciona un operativo antes de usar suministros.",
+                    "NEXUS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var jugador = escuadron[0];
+            bool usado = item.ItemId switch
+            {
+                "MED-01" when jugador.Botiquines < 9 => IncrementarBotiquin(jugador),
+                "EN-01" => MejorarCapacidadEnergia(jugador),
+                "SH-01" => IncrementarEscudo(jugador),
+                _ => false
+            };
+            if (!usado || !InventoryService.Remove(perfilCampania, item.ItemId))
+            {
+                MessageBox.Show("Este objeto no se puede utilizar ahora o ya alcanzaste su límite.",
+                    "NEXUS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            GuardarPerfilCampania(false);
+            ActualizarCentroOperaciones();
+        }
+
+        private bool IncrementarBotiquin(JugadorActivo jugador)
+        {
+            jugador.Botiquines++;
+            perfilCampania.BonusBotiquines = Math.Min(20, perfilCampania.BonusBotiquines + 1);
+            return true;
+        }
+
+        private bool MejorarCapacidadEnergia(JugadorActivo jugador)
+        {
+            jugador.Entidad.EnergiaMaxima += 20;
+            jugador.Entidad.Energia = jugador.Entidad.EnergiaMaxima;
+            perfilCampania.BonusMaxEnergy += 20;
+            return true;
+        }
+
+        private bool IncrementarEscudo(JugadorActivo jugador)
+        {
+            jugador.EscudoPersistente += 60;
+            jugador.Escudo += 60;
+            perfilCampania.BonusShield += 60;
+            return true;
+        }
+
+        private void GuardarPerfilCampania(bool mostrarAviso)
+        {
+            if (perfilCampania == null) return;
+            if (escuadron.Count > 0)
+            {
+                perfilCampania.Credits = escuadron[0].Creditos;
+                perfilCampania.UpgradeExperience = escuadron[0].XP;
+                perfilCampania.OperativeClass = escuadron[0].Clase.Nombre;
+                perfilCampania.EquippedWeaponId = "W" + (escuadron[0].Arma.IdVisual + 1).ToString("00");
+            }
+
+            SaveResult resultado = servicioPerfilLocal.Save(perfilCampania, perfilCampania.PlayerName);
+            bool sqlGuardado = false;
+            if (resultado.Success && idJugadorSql > 0)
+            {
+                try
+                {
+                    repositorioPerfilSql.Save(idJugadorSql, perfilCampania);
+                    sqlGuardado = true;
+                }
+                catch
+                {
+                    // Si SQL está desconectado, el archivo local conserva el progreso.
+                }
+            }
+
+            if (mostrarAviso)
+                MessageBox.Show(resultado.Success
+                    ? (sqlGuardado ? "Perfil guardado localmente y sincronizado con SQL Server."
+                        : "Perfil guardado localmente. SQL Server no está disponible; se sincronizará cuando esté configurado.")
+                    : resultado.Message,
+                    "NEXUS // GUARDADO", MessageBoxButtons.OK,
+                    resultado.Success ? MessageBoxIcon.Information : MessageBoxIcon.Error);
         }
 
         // =========================================================================
@@ -1475,7 +2001,8 @@ namespace NexusForms
                 var j = escuadron[i];
                 j.Entidad.Salud = j.Entidad.SaludMaxima;
                 j.Entidad.Energia = j.Entidad.EnergiaMaxima;
-                j.Escudo = 0;
+                j.Escudo = j.EscudoPersistente;
+                j.Botiquines = 3 + perfilCampania.BonusBotiquines;
                 j.TurnosDesangrado = 0;
                 j.CombustibleJetpack = 0;
                 j.PosX = 85f + (i * 55f);
@@ -1488,7 +2015,7 @@ namespace NexusForms
             LogArena($"  DESPLIEGUE EN {mapa.Nombre}  |  DIFICULTAD: {dificultad}");
             LogArena("===========================================================================");
             LogArena("INFO: Recoge la Mochila Cohete (JETPACK) para volar en 4 direcciones (W/A/S/D).");
-            LogArena($"ALERTA DE SECTOR: En la Oleada {OLEADA_JEFE_FINAL} aparecerá el JEFE FINAL GIGANTE.");
+            LogArena(dificultad == "EXTREMO" ? "ALERTA EXTREMA: tres jefes consecutivos en las oleadas 3, 4 y 5." : $"ALERTA DE SECTOR: En la Oleada {OleadaJefeFinal} aparecerá el JEFE FINAL GIGANTE.");
             LogArena("");
 
             GenerarOleadaAmenazas();
@@ -1505,19 +2032,26 @@ namespace NexusForms
             float sueloY = ObtenerSueloY();
 
             // OLEADA 3: JEFE FINAL GIGANTE DEL SECTOR
-            if (oleada >= OLEADA_JEFE_FINAL)
+            if (dificultad == "EXTREMO" ? oleada >= 3 && oleada <= 5 : oleada >= OleadaJefeFinal)
             {
-                bool esAlien = mapaActual.CodigoEfecto == "GRAVEDAD" || mapaActual.CodigoEfecto == "BOSQUE";
+                bool esAlien = dificultad == "EXTREMO" ? oleada == 4 : mapaActual.CodigoEfecto == "GRAVEDAD" || mapaActual.CodigoEfecto == "BOSQUE";
                 int hpJefe = (int)((680 + (oleada * 180)) * multDificultad * (dificultad == "DIFÍCIL" ? 1.55 : 1.0));
                 int dmgJefe = (int)((24 + (oleada * 5)) * multDificultad);
 
-                string nombreJefe = mapaActual.CodigoEfecto switch
-                {
-                    "ESTATICA" => "LEVIATÁN MECHA CIBERPUNK",
-                    "BOSQUE" => "TITÁN SIMBIONTE ANCESTRAL",
-                    "RADIACION" => "COLOSO TERMONUCLEAR OMEGA",
-                    _ => "EMPERATRIZ XENOMORFA ABISAL"
-                };
+                string nombreJefe = dificultad == "EXTREMO"
+                    ? oleada switch
+                    {
+                        3 => "LEVIATÁN MECHA CIBERPUNK — FASE I",
+                        4 => "TITÁN SIMBIONTE ANCESTRAL — FASE II",
+                        _ => "EMPERATRIZ XENOMORFA ABISAL — FASE III"
+                    }
+                    : mapaActual.CodigoEfecto switch
+                    {
+                        "ESTATICA" => "LEVIATÁN MECHA CIBERPUNK",
+                        "BOSQUE" => "TITÁN SIMBIONTE ANCESTRAL",
+                        "RADIACION" => "COLOSO TERMONUCLEAR OMEGA",
+                        _ => "EMPERATRIZ XENOMORFA ABISAL"
+                    };
 
                 enemigosActivos.Add(new Enemigo
                 {
@@ -1585,7 +2119,7 @@ namespace NexusForms
                 });
             }
 
-            LogArena($"[RADAR] ¡Oleada {oleada}/{OLEADA_JEFE_FINAL}! {enemigosActivos.Count} amenazas detectadas.");
+            LogArena($"[RADAR] ¡Oleada {oleada}/{OleadaJefeFinal}! {enemigosActivos.Count} amenazas detectadas.");
         }
 
         // =========================================================================
@@ -1608,6 +2142,11 @@ namespace NexusForms
             var objetivo = enemigosActivos.Find(en => en.Vivo && en.EsJefe) ?? enemigosActivos.Find(en => en.Vivo);
             if (objetivo == null)
             {
+                if (oleada > OleadaJefeFinal)
+                {
+                    CompletarMisionCampania();
+                    return;
+                }
                 GenerarOleadaAmenazas();
                 ActualizarHUDCompleto();
                 return;
@@ -1630,6 +2169,7 @@ namespace NexusForms
             if (critico) danio = (int)(danio * 2.1);
 
             objetivo.Salud = Math.Max(0, objetivo.Salud - danio);
+            ReproducirSonido("disparo");
 
             float dx = (objetivo.PosX + (objetivo.EsJefe ? 45 : 20)) - (j.PosX + 42);
             float dy = (objetivo.PosY + (objetivo.EsJefe ? 50 : 25)) - (j.PosY + 26);
@@ -1767,6 +2307,13 @@ namespace NexusForms
                     framesSacudida = en.EsJefe ? 25 : 12;
                     CrearExplosionPixelArt(en.PosX + (en.EsJefe ? 55 : 24), en.PosY + (en.EsJefe ? 55 : 24), en.ColorAura, en.EsJefe ? 85 : 38);
                     LogArena($"[EXPLOSIÓN] ¡{en.Nombre} ha sido destruido!");
+                    ReproducirSonido(en.EsJefe ? "jefe" : "impacto");
+                    perfilCampania.Statistics.EnemiesDefeated++;
+                    if (en.EsJefe) perfilCampania.Statistics.BossesDefeated++;
+                    foreach (var logro in ProgressionService.EvaluateAchievements(perfilCampania))
+                        LogArena($"[LOGRO DESBLOQUEADO] {logro.Title}: +{logro.CreditReward} CR de perfil.");
+                    if (escuadron.Count > 0)
+                        escuadron[0].Creditos = perfilCampania.Credits;
                 }
             }
 
@@ -1779,7 +2326,7 @@ namespace NexusForms
                     totalXP += en.RecompensaXP;
                 }
 
-                bool fueJefe = oleada >= OLEADA_JEFE_FINAL;
+                bool fueJefe = enemigosActivos.Exists(en => en.EsJefe);
                 LogArena(fueJefe
                     ? $"[★★★ SECTOR CONQUISTADO ★★★] ¡JEFE FINAL DERROTADO! +{totalCR} CR | +{totalXP} XP"
                     : $"[OLEADA {oleada} COMPLETADA] +{totalCR} CR | +{totalXP} XP para cada operativo.");
@@ -1955,7 +2502,7 @@ namespace NexusForms
                 btnCurar.Text = $"USAR BOTIQUÍN ({j.Botiquines}) [CURA + DETIENE SANGRADO]";
 
                 btnAtacar.Text = enemigosActivos.TrueForAll(en => !en.Vivo)
-                    ? (oleada == OLEADA_JEFE_FINAL ? "¡ENFRENTAR AL JEFE FINAL!" : $"SIGUIENTE OLEADA (OLEADA {oleada})")
+                    ? (oleada == OleadaJefeFinal ? "¡ENFRENTAR AL JEFE FINAL!" : $"SIGUIENTE OLEADA (OLEADA {oleada})")
                     : $"[{j.Entidad.Nombre}] DISPARAR {j.Arma.Nombre.ToUpper()} (-{j.Arma.CostoEnergia} EN)";
             }
 
@@ -2093,7 +2640,7 @@ namespace NexusForms
             // Encabezado HUD
             using Font fMapa = new Font("Consolas", 10F, FontStyle.Bold);
             string infoJet = JugadorEnTurno().TieneJetpack ? $"  |  JETPACK: {(int)((double)JugadorEnTurno().CombustibleJetpack / JugadorEnTurno().CombustibleJetpackMax * 100)}%" : "";
-            g.DrawString($"{mapaActual.Nombre}  |  OLEADA 0{oleada}/0{OLEADA_JEFE_FINAL}  |  AMENAZAS: {enemigosActivos.FindAll(x => x.Vivo).Count}{infoJet}", fMapa, new SolidBrush(mapaActual.ColorPrimario), 16, 12);
+            g.DrawString($"{mapaActual.Nombre}  |  OLEADA 0{oleada}/0{OleadaJefeFinal}  |  AMENAZAS: {enemigosActivos.FindAll(x => x.Vivo).Count}{infoJet}", fMapa, new SolidBrush(mapaActual.ColorPrimario), 16, 12);
 
             // 3. Ítem Mochila Cohete (Jetpack) recolectable en el mapa
             if (itemJetpack.Activo)
