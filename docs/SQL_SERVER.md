@@ -1,48 +1,84 @@
 # Integración con SQL Server — NEXUS
 
-**Proyecto:** NEXUS  
-**Estudiante:** Axel Erwin Pozo Teran  
-**Base de datos:** NEXUS_DB
+## Arquitectura actual
 
-## Avances confirmados
+El proyecto utiliza `Microsoft.Data.SqlClient` y concentra la creación de conexiones en `Data/NexusDbConnectionFactory.cs`. Los repositorios SQL se encuentran en la carpeta `Data`:
 
-- Se creó la base de datos local `NEXUS_DB`.
-- Se instaló el paquete NuGet `Microsoft.Data.SqlClient` en el proyecto Windows Forms.
-- Se creó la clase `ConexionBD.cs` dentro del proyecto `NexusForms`.
-- La clase centraliza la apertura de conexiones y las operaciones relacionadas con el registro de jugadores.
-- Se probó el registro del nombre del jugador desde la aplicación.
-- Se comprobó el registro consultando la tabla `Jugadores` en SQL Server.
+- `JugadorRepository`: obtiene o registra el jugador.
+- `PartidaRepository`: guarda y recupera instantáneas de partidas, inventario y misiones.
+- `ProfileRepository`: guarda y recupera la progresión global del perfil.
 
-## Cadena de conexión usada en el equipo de desarrollo
+La aplicación también mantiene un guardado local JSON en la carpeta de datos del usuario. Así puede conservar el perfil cuando SQL Server no está disponible.
 
-```text
-Server=LAPTOP-C8E51TFM;Database=NEXUS_DB;Integrated Security=True;TrustServerCertificate=True;
+## Configurar la conexión
+
+El repositorio no guarda una cadena de conexión personal. En Windows, crea la variable de entorno de usuario:
+
+```powershell
+[Environment]::SetEnvironmentVariable(
+  "NEXUS_SQL_CONNECTION",
+  "Server=TU_SERVIDOR;Database=NEXUS_DB;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;",
+  "User"
+)
 ```
 
-Esta cadena es específica del equipo local. No debe copiarse sin cambios a otra computadora: el nombre del servidor puede ser diferente.
+Cambia `TU_SERVIDOR` por el nombre de tu instancia de SQL Server. Cierra y vuelve a abrir Visual Studio para que reciba la variable.
 
-## Consulta de comprobación
+## Orden de ejecución en SQL Server Management Studio
+
+Ejecuta los scripts en este orden:
+
+1. `database/NEXUS_DB.sql`
+2. `database/02_ampliacion_partidas.sql`
+3. `database/03_perfiles_nexus.sql`
+
+Los scripts comprueban si las tablas existen antes de crearlas. No eliminan los registros actuales.
+
+## Verificar el esquema
 
 ```sql
 USE NEXUS_DB;
 GO
 
-SELECT * FROM Jugadores;
+SELECT name
+FROM sys.tables
+WHERE name IN (
+    'Jugadores',
+    'Sectores',
+    'Partidas',
+    'CatalogoObjetos',
+    'InventarioPartida',
+    'Misiones',
+    'ProgresoMision',
+    'PerfilesNEXUS'
+)
+ORDER BY name;
 GO
 ```
 
-## Funciones descritas de ConexionBD.cs
+## Verificar jugadores y perfiles
 
-- `ObtenerConexion()`: prepara una conexión a la base de datos.
-- `ProbarConexion()`: permite comprobar si se puede conectar.
-- `RegistrarJugador(string nombre)`: registra el nombre del jugador en la tabla `Jugadores`.
+```sql
+USE NEXUS_DB;
+GO
 
-## Pendiente de completar o adjuntar
+SELECT * FROM dbo.Jugadores ORDER BY IdJugador DESC;
+SELECT IdJugador, FechaActualizacion, ISJSON(DatosPerfil) AS PerfilValido
+FROM dbo.PerfilesNEXUS;
+GO
+```
 
-- Incorporar al repositorio el archivo real `ConexionBD.cs`, revisado desde el proyecto local.
-- Incorporar el script SQL real de creación de la base de datos y sus tablas, después de verificar el esquema existente.
-- Documentar pruebas de nombre vacío y de error de conexión.
-- Verificar e implementar, si corresponde, el guardado y la recuperación de partidas.
-- Añadir capturas de SQL Server Management Studio que demuestren la conexión y los registros.
+## Comportamiento cuando SQL no está disponible
 
-> Este documento describe únicamente los avances confirmados. No reemplaza los archivos fuente ni los scripts SQL ejecutables.
+El guardado local de perfil sigue funcionando. La sincronización SQL se intenta cuando existe un identificador de jugador y la variable `NEXUS_SQL_CONNECTION` está configurada. Si SQL falla, el juego conserva el archivo local y no bloquea el inicio de una partida.
+
+## Seguridad
+
+- No subas cadenas de conexión con contraseñas al repositorio.
+- Para despliegues con varios usuarios, utiliza una cuenta SQL con permisos mínimos.
+- Protege las copias de seguridad y limita el acceso a los archivos de perfil.
+- Antes de ofrecer sincronización en línea, define autenticación, autorización y resolución de conflictos entre dispositivos.
+
+## Validación pendiente
+
+La integración debe probarse en Visual Studio con SQL Server real. La presencia de repositorios y scripts no demuestra por sí sola que el guardado de extremo a extremo esté validado.
