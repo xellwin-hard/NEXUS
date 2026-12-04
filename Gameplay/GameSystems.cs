@@ -87,7 +87,7 @@ public sealed class GameSettings
     public float MasterVolume { get; set; } = 0.8f;
     public float MusicVolume { get; set; } = 0.65f;
     public float EffectsVolume { get; set; } = 0.85f;
-    public bool FullScreen { get; set; }
+    public bool FullScreen { get; set; } = true;
     public bool SoundEnabled { get; set; } = true;
     public bool ShowDamageNumbers { get; set; } = true;
     public string Difficulty { get; set; } = "INTERMEDIO";
