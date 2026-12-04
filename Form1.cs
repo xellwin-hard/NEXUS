@@ -1427,7 +1427,7 @@ namespace NexusForms
 
         private void CargarPerfilJugador(string nombre)
         {
-            perfilCampania = new GameProfile { PlayerName = nombre };
+            perfilCampania = new GameProfile { PlayerName = nombre, LastSavedUtc = DateTimeOffset.MinValue };
             idJugadorSql = 0;
 
             var local = servicioPerfilLocal.Load(nombre);
