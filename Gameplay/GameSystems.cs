@@ -216,9 +216,30 @@ public sealed class GameSaveService
             File.WriteAllText(temporaryPath, json);
 
             if (File.Exists(path))
-                File.Replace(temporaryPath, path, null);
+            {
+                string backupPath = path + ".bak";
+                try
+                {
+                    File.Replace(temporaryPath, path, backupPath, ignoreMetadataErrors: true);
+                    if (File.Exists(backupPath)) File.Delete(backupPath);
+                }
+                catch (PlatformNotSupportedException)
+                {
+                    File.Copy(path, backupPath, overwrite: true);
+                    File.Delete(path);
+                    try { File.Move(temporaryPath, path); }
+                    catch
+                    {
+                        if (File.Exists(backupPath)) File.Move(backupPath, path, overwrite: true);
+                        throw;
+                    }
+                    if (File.Exists(backupPath)) File.Delete(backupPath);
+                }
+            }
             else
+            {
                 File.Move(temporaryPath, path);
+            }
 
             return new SaveResult(true, "Partida guardada correctamente.", path);
         }
@@ -275,11 +296,29 @@ public static class ProgressionService
         return levelsGained;
     }
 
+    public static bool IsMissionUnlocked(GameProfile profile, string missionId)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        int index = -1;
+        for (int i = 0; i < GameCatalog.Missions.Count; i++)
+            if (GameCatalog.Missions[i].Id == missionId) { index = i; break; }
+
+        if (index < 0) return false;
+        if (index == 0) return true;
+        return profile.CompletedMissionIds.Contains(GameCatalog.Missions[index - 1].Id);
+    }
+
+    public static IReadOnlyList<MissionDefinition> GetAvailableMissions(GameProfile profile) =>
+        GameCatalog.Missions
+            .Where(m => !profile.CompletedMissionIds.Contains(m.Id) && IsMissionUnlocked(profile, m.Id))
+            .ToArray();
+
     public static bool CompleteMission(GameProfile profile, string missionId)
     {
         ArgumentNullException.ThrowIfNull(profile);
         MissionDefinition? mission = GameCatalog.Missions.FirstOrDefault(m => m.Id == missionId);
-        if (mission is null || profile.CompletedMissionIds.Contains(missionId))
+        if (mission is null || profile.CompletedMissionIds.Contains(missionId) ||
+            !IsMissionUnlocked(profile, missionId))
             return false;
 
         profile.CompletedMissionIds.Add(missionId);
@@ -287,6 +326,10 @@ public static class ProgressionService
         profile.Credits += mission.CreditReward;
         AddExperience(profile, mission.ExperienceReward);
         profile.CurrentChapter = Math.Max(profile.CurrentChapter, mission.Chapter);
+        int nextIndex = GameCatalog.Missions.ToList().FindIndex(m => m.Id == missionId) + 1;
+        profile.CurrentMissionId = nextIndex < GameCatalog.Missions.Count
+            ? GameCatalog.Missions[nextIndex].Id
+            : missionId;
         return true;
     }
 
@@ -318,7 +361,8 @@ public static class ProgressionService
 
 public static class InventoryService
 {
-    public static bool Add(GameProfile profile, string itemId, string name, string category, int quantity = 1, int value = 0)
+    public static bool Add(GameProfile profile, string itemId, string name, string category,
+        int quantity = 1, int value = 0, bool countAsCollected = true)
     {
         if (quantity <= 0) return false;
         InventoryEntry? existing = profile.Inventory.FirstOrDefault(i => i.ItemId == itemId);
@@ -327,7 +371,7 @@ public static class InventoryService
         else
             existing.Quantity += quantity;
 
-        profile.Statistics.ItemsCollected += quantity;
+        if (countAsCollected) profile.Statistics.ItemsCollected += quantity;
         return true;
     }
 
@@ -355,9 +399,33 @@ public static class ShopService
         if (item.Category == "Arma")
             profile.UnlockedWeaponIds.Add(item.Id);
         else
-            InventoryService.Add(profile, item.Id, item.Name, item.Category);
+            InventoryService.Add(profile, item.Id, item.Name, item.Category, countAsCollected: false);
 
         profile.Statistics.UpgradesPurchased++;
         return true;
     }
+}
+
+
+/// <summary>Reglas de campaña independientes de la interfaz gráfica.</summary>
+public static class CampaignService
+{
+    public static MissionDefinition? GetMission(string missionId) =>
+        GameCatalog.Missions.FirstOrDefault(m => m.Id == missionId);
+
+    public static bool TryCompleteCurrentMission(GameProfile profile, out MissionDefinition? mission,
+        out IReadOnlyList<AchievementDefinition> unlockedAchievements)
+    {
+        mission = GetMission(profile.CurrentMissionId);
+        unlockedAchievements = Array.Empty<AchievementDefinition>();
+        if (mission is null || !ProgressionService.CompleteMission(profile, mission.Id))
+            return false;
+
+        unlockedAchievements = ProgressionService.EvaluateAchievements(profile);
+        return true;
+    }
+
+    public static string GetCampaignSummary(GameProfile profile) =>
+        $"{profile.CompletedMissionIds.Count}/{GameCatalog.Missions.Count} misiones completadas · " +
+        $"Nivel {profile.PlayerLevel} · {profile.Credits:N0} créditos";
 }
