@@ -57,6 +57,7 @@ namespace NexusForms
             public int NivelArma { get; set; } = 1;
             public int NivelHabilidad { get; set; } = 1;
             public int Escudo { get; set; } = 0;
+            public int EscudoPersistente { get; set; } = 0;
             public int Botiquines { get; set; } = 3;
             public int XP { get; set; } = 0;
             public int Creditos { get; set; } = 180;
@@ -1243,6 +1244,11 @@ namespace NexusForms
                 Clase = cls,
                 Arma = armaJugador
             });
+            if (pasoSeleccionJugador == 1)
+            {
+                escuadron[0].Creditos = perfilCampania.Credits;
+                escuadron[0].XP = perfilCampania.Experience;
+            }
 
             if (esMultijugador && pasoSeleccionJugador == 1)
             {
@@ -1276,7 +1282,7 @@ namespace NexusForms
                 TextAlign = ContentAlignment.MiddleCenter
             };
 
-            Panel pnlDif = new Panel { Location = new Point(100, 75), Size = new Size(1080, 65), BackColor = Color.FromArgb(16, 22, 32) };
+            Panel pnlDif = new Panel { Location = new Point(220, 75), Size = new Size(1080, 65), BackColor = Color.FromArgb(16, 22, 32) };
             lblDificultadActual = new Label
             {
                 Text = "DIFICULTAD: INTERMEDIO (Jefe Final en Oleada 3)",
@@ -1595,10 +1601,8 @@ namespace NexusForms
             bool usado = item.ItemId switch
             {
                 "MED-01" when jugador.Botiquines < 9 => IncrementarBotiquin(jugador),
-                "EN-01" when jugador.Entidad.Energia < jugador.Entidad.EnergiaMaxima =>
-                    RestaurarEnergia(jugador),
+                "EN-01" => MejorarCapacidadEnergia(jugador),
                 "SH-01" => IncrementarEscudo(jugador),
-                "JET-01" => IncrementarJetpack(jugador),
                 _ => false
             };
             if (!usado || !InventoryService.Remove(perfilCampania, item.ItemId))
@@ -1617,22 +1621,17 @@ namespace NexusForms
             return true;
         }
 
-        private static bool RestaurarEnergia(JugadorActivo jugador)
+        private static bool MejorarCapacidadEnergia(JugadorActivo jugador)
         {
-            jugador.Entidad.Energia = Math.Min(jugador.Entidad.EnergiaMaxima, jugador.Entidad.Energia + 45);
+            jugador.Entidad.EnergiaMaxima += 20;
+            jugador.Entidad.Energia = jugador.Entidad.EnergiaMaxima;
             return true;
         }
 
         private static bool IncrementarEscudo(JugadorActivo jugador)
         {
+            jugador.EscudoPersistente += 60;
             jugador.Escudo += 60;
-            return true;
-        }
-
-        private static bool IncrementarJetpack(JugadorActivo jugador)
-        {
-            jugador.CombustibleJetpack = Math.Min(jugador.CombustibleJetpackMax,
-                jugador.CombustibleJetpack + 100);
             return true;
         }
 
@@ -1841,7 +1840,7 @@ namespace NexusForms
                 var j = escuadron[i];
                 j.Entidad.Salud = j.Entidad.SaludMaxima;
                 j.Entidad.Energia = j.Entidad.EnergiaMaxima;
-                j.Escudo = 0;
+                j.Escudo = j.EscudoPersistente;
                 j.TurnosDesangrado = 0;
                 j.CombustibleJetpack = 0;
                 j.PosX = 85f + (i * 55f);
