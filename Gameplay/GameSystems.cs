@@ -130,35 +130,33 @@ public static class GameCatalog
     {
         new MissionDefinition("M01", 1, "Señal perdida",
             "Investiga la pérdida de comunicación de la estación exterior.",
-            "SECTOR-01", "Restablecer el enlace de comunicaciones", 1, 150, 100),
+            "ESTATICA", "Restablecer el enlace de comunicaciones", 1, 150, 100),
         new MissionDefinition("M02", 1, "Energía de emergencia",
             "Recupera las celdas necesarias para reactivar el generador.",
-            "SECTOR-02", "Recuperar 3 celdas de energía", 2, 200, 150),
+            "BOSQUE", "Recuperar 3 celdas de energía", 2, 200, 150),
         new MissionDefinition("M03", 1, "Ecos del laboratorio",
             "Busca registros que expliquen el origen de la anomalía.",
-            "SECTOR-03", "Encontrar los registros de investigación", 3, 250, 200),
+            "RADIACION", "Encontrar los registros de investigación", 3, 250, 200),
         new MissionDefinition("M04", 2, "Defensa del hangar",
             "Asegura el hangar y permite la evacuación del personal.",
-            "SECTOR-04", "Proteger el punto de extracción", 4, 300, 250),
+            "GRAVEDAD", "Proteger el punto de extracción", 4, 300, 250),
         new MissionDefinition("M05", 2, "El guardián del núcleo",
             "Accede al núcleo y supera la defensa automatizada.",
-            "SECTOR-05", "Desactivar al guardián del núcleo", 5, 500, 400, true),
+            "RADIACION", "Desactivar al guardián del núcleo", 5, 500, 400, true),
         new MissionDefinition("M06", 3, "La última señal",
             "Sigue la transmisión hasta el origen de la anomalía.",
-            "SECTOR-06", "Localizar el origen de la señal", 6, 400, 350),
+            "GRAVEDAD", "Localizar el origen de la señal", 6, 400, 350),
         new MissionDefinition("M07", 3, "Protocolo NEXUS",
             "Detén el sistema central y completa la operación.",
-            "SECTOR-07", "Superar el encuentro final", 7, 750, 700, true)
+            "GRAVEDAD", "Superar el encuentro final", 7, 750, 700, true)
     };
 
     public static IReadOnlyList<ShopItem> Shop { get; } = new[]
     {
-        new ShopItem("MED-01", "Botiquín", "Consumible", 75, "Recupera salud durante una misión."),
-        new ShopItem("EN-01", "Celda de energía", "Consumible", 60, "Restaura parte de la energía."),
-        new ShopItem("ARM-01", "Blindaje reforzado", "Mejora", 300, "Aumenta la protección del operativo."),
-        new ShopItem("W02", "Rifle de pulsos", "Arma", 450, "Arma de precisión para media distancia."),
-        new ShopItem("W03", "Escopeta de plasma", "Arma", 550, "Alta potencia a corta distancia."),
-        new ShopItem("UP-01", "Módulo de energía", "Mejora", 250, "Mejora la capacidad de energía.")
+        new ShopItem("MED-01", "Botiquín nanomédico", "Consumible", 40, "Añade un botiquín al operativo."),
+        new ShopItem("EN-01", "Celda de energía", "Consumible", 55, "Permite recuperar energía en una misión."),
+        new ShopItem("SH-01", "Módulo de escudo", "Mejora", 120, "Añade una carga de escudo táctico."),
+        new ShopItem("JET-01", "Combustible de jetpack", "Recurso", 85, "Añade combustible para el desplazamiento aéreo.")
     };
 
     public static IReadOnlyList<AchievementDefinition> Achievements { get; } = new[]
