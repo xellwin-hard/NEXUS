@@ -238,3 +238,106 @@ La carga prevista para una prueba académica individual es reducida: se almacena
 ## Conclusión técnica
 
 NEXUS cuenta con una base de videojuego Windows Forms, lógica de campaña, colecciones, clases orientadas a objetos y componentes de persistencia local y SQL Server. El siguiente paso técnico es ejecutar pruebas reales en Windows y SSMS, especialmente el flujo completo de guardar y continuar. La infraestructura propuesta es únicamente para una primera prueba de laboratorio.
+
+
+## PLAN DE MEJORA TÉCNICA — NEXUS
+
+Las siguientes acciones amplían la revisión y convierten los hallazgos en un plan de trabajo. Son propuestas: no se consideran terminadas hasta que exista código, pruebas y evidencia de ejecución.
+
+### 1. Arquitectura y organización del código
+
+- **Separar interfaz y reglas:** mantener Form1 enfocado en mostrar información y recibir acciones. Las reglas de combate, movimiento, misiones y recompensas deben estar en clases de lógica o servicios.
+- **Separar persistencia:** el acceso a JSON y SQL Server debe quedar en repositorios. El formulario no debería ejecutar consultas ni escribir archivos directamente.
+- **Definir un estado único de campaña:** jugador, salud, energía, sector, enemigos, inventario y progreso de misiones deben formar un estado coherente que pueda guardarse y recuperarse.
+- **Evitar reglas duplicadas:** daño, curación, consumo de energía y recompensas deben calcularse en un solo lugar para que botones y enemigos utilicen las mismas reglas.
+- **Documentar dependencias:** explicar qué servicios necesita cada pantalla y qué datos recibe cada operación.
+
+### 2. Mejoras de jugabilidad
+
+| Área | Mejora propuesta | Resultado esperado |
+|---|---|---|
+| Movimiento | Centralizar velocidad, límites del mapa y colisiones | Movimiento consistente |
+| Combate | Separar daño, defensa, alcance y enfriamiento | Reglas fáciles de ajustar |
+| Enemigos | Estados de patrulla, persecución, ataque y daño recibido | Comportamiento ampliable |
+| Misiones | Estados bloqueada, disponible, activa y completada | Evitar recompensas repetidas |
+| Inventario | Validar capacidad, cantidad y uso de objetos | Evitar cantidades inválidas |
+| Dificultad | Configurar valores por nivel | Ajustar el reto sin duplicar código |
+| Jefes | Definir fases, condiciones de victoria y recompensas | Encuentros finales más claros |
+| Interfaz | Mostrar salud, energía, objetivo y avisos | El jugador entiende su situación |
+
+Cada mecánica debe tener reglas escritas antes de programarse. Por ejemplo, una habilidad no se ejecuta si no hay energía suficiente y una misión completada no vuelve a entregar su recompensa.
+
+### 3. Guardado y continuación
+
+Se recomienda que el guardado siga un proceso definido: capturar el estado de campaña, validar los datos, guardar una copia local, intentar sincronizar con SQL Server y comunicar si el resultado quedó local o sincronizado.
+
+Mejoras concretas:
+1. Añadir una versión al formato JSON para reconocer guardados antiguos.
+2. Escribir primero en un archivo temporal y reemplazar el anterior solo cuando la escritura termine bien.
+3. Conservar una copia de respaldo del último guardado válido.
+4. Registrar fecha de guardado y versión del juego.
+5. Definir cómo resolver diferencias entre el archivo local y SQL Server; no elegir datos solo por su fecha sin comprobar que pertenecen a la misma campaña.
+6. Usar transacciones para que una instantánea no quede guardada a medias.
+7. Mostrar un mensaje claro cuando falle la sincronización, sin borrar el guardado local.
+
+### 4. Seguridad y protección de datos
+
+- No incluir cadenas de conexión, contraseñas ni claves en el repositorio.
+- Usar una cuenta SQL con permisos mínimos.
+- Validar los datos de archivos y formularios antes de guardarlos.
+- Utilizar consultas parametrizadas y transacciones.
+- No almacenar información personal que no sea necesaria.
+- Evitar registrar credenciales o datos sensibles en archivos de diagnóstico.
+
+### 5. Pruebas y criterios de aceptación
+
+| Prueba | Procedimiento | Criterio para aprobar |
+|---|---|---|
+| Inicio | Abrir sin perfil previo | Permite crear un perfil |
+| Guardado local | Avanzar y guardar | Se crea un archivo válido |
+| Continuación | Cerrar y volver a abrir | Recupera sector, inventario y progreso |
+| SQL disponible | Guardar con conexión activa | El perfil se consulta en SQL Server |
+| SQL no disponible | Guardar sin conexión | Conserva el archivo local y avisa que falta sincronizar |
+| Archivo inválido | Cargar un JSON incompleto | Informa el problema y conserva el último guardado válido |
+| Misión | Completar y revisar de nuevo | No entrega recompensas duplicadas |
+| Inventario | Usar objeto disponible y no disponible | Solo consume objetos válidos |
+| Combate | Atacar con recursos suficientes e insuficientes | Aplica las reglas y evita valores inválidos |
+| Cierre | Cerrar la ventana | Ejecuta el guardado sin bloquear la interfaz |
+
+Las pruebas se marcarán como aprobadas únicamente después de ejecutarlas. Se recomienda adjuntar capturas del juego, consulta de registros en SSMS, archivo local de guardado, resultado de compilación y un video corto de guardar, cerrar y continuar.
+
+### 6. Riesgos y prevención
+
+| Riesgo | Efecto | Medida preventiva |
+|---|---|---|
+| JSON dañado | Pérdida del avance | Validación y copia de respaldo |
+| SQL no disponible | No se sincroniza | Mantener guardado local y reintentar |
+| Conflicto local/remoto | Se carga un progreso incorrecto | Definir reglas de sincronización |
+| Formulario con demasiada lógica | Difícil mantenimiento | Mover reglas a servicios |
+| Cambios en tablas | Errores al guardar | Versionar scripts y probar migraciones |
+| Consultas durante el ciclo de juego | Interfaz lenta | No consultar SQL desde el ciclo de dibujo o movimiento |
+
+### 7. Hoja de ruta
+
+**Etapa 1 — Estabilidad:** compilar en un entorno limpio, revisar errores y validar controles.
+
+**Etapa 2 — Guardado:** completar guardar y continuar en local, con respaldo y manejo de archivos inválidos.
+
+**Etapa 3 — Base de datos:** probar scripts en una base limpia y validar guardado y recuperación con SQL Server.
+
+**Etapa 4 — Jugabilidad:** completar y probar combate, misiones, inventario, enemigos y jefes.
+
+**Etapa 5 — Calidad:** ejecutar pruebas de regresión, revisar rendimiento y documentar instalación.
+
+**Etapa 6 — Distribución:** generar instalador, definir requisitos, actualizaciones y soporte. Esta etapa requiere que las anteriores estén aprobadas.
+
+### 8. Indicadores de avance
+
+- Porcentaje de pruebas funcionales aprobadas.
+- Cantidad de errores críticos pendientes.
+- Porcentaje de guardados recuperados correctamente.
+- Tiempo de inicio y respuesta de la interfaz.
+- Número de errores de sincronización.
+- Funciones documentadas que cuentan con evidencia real.
+
+**Decisión técnica:** NEXUS tiene componentes que permiten continuar el desarrollo, pero no debe presentarse como producto comercial terminado mientras no se complete y pruebe el flujo de guardado, sincronización, jugabilidad, instalación y recuperación.
