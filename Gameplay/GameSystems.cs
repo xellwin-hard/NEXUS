@@ -18,7 +18,7 @@ public sealed class GameProfile
     public string OperativeClass { get; set; } = "VANGUARD";
     public int PlayerLevel { get; set; } = 1;
     public int Experience { get; set; }
-    public int Credits { get; set; } = 250;
+    public int Credits { get; set; } = 180;
     public int CurrentChapter { get; set; } = 1;
     public string CurrentMissionId { get; set; } = "M01";
     public string SelectedSectorId { get; set; } = "SECTOR-01";
@@ -154,9 +154,9 @@ public static class GameCatalog
     public static IReadOnlyList<ShopItem> Shop { get; } = new[]
     {
         new ShopItem("MED-01", "Botiquín nanomédico", "Consumible", 40, "Añade un botiquín al operativo."),
-        new ShopItem("EN-01", "Celda de energía", "Consumible", 55, "Permite recuperar energía en una misión."),
+        new ShopItem("EN-01", "Capacitor de energía", "Mejora", 110, "Aumenta permanentemente la energía máxima del operativo."),
         new ShopItem("SH-01", "Módulo de escudo", "Mejora", 120, "Añade una carga de escudo táctico."),
-        new ShopItem("JET-01", "Combustible de jetpack", "Recurso", 85, "Añade combustible para el desplazamiento aéreo.")
+        
     };
 
     public static IReadOnlyList<AchievementDefinition> Achievements { get; } = new[]
