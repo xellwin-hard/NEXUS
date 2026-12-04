@@ -1247,7 +1247,12 @@ namespace NexusForms
             if (pasoSeleccionJugador == 1)
             {
                 escuadron[0].Creditos = perfilCampania.Credits;
-                escuadron[0].XP = perfilCampania.Experience;
+                escuadron[0].XP = perfilCampania.UpgradeExperience;
+                escuadron[0].Entidad.EnergiaMaxima += perfilCampania.BonusMaxEnergy;
+                escuadron[0].Entidad.Energia = escuadron[0].Entidad.EnergiaMaxima;
+                escuadron[0].EscudoPersistente = perfilCampania.BonusShield;
+                escuadron[0].Escudo = perfilCampania.BonusShield;
+                escuadron[0].Botiquines += perfilCampania.BonusBotiquines;
             }
 
             if (esMultijugador && pasoSeleccionJugador == 1)
@@ -1542,6 +1547,7 @@ namespace NexusForms
             if (escuadron.Count > 0)
             {
                 perfilCampania.Credits = escuadron[0].Creditos;
+                perfilCampania.UpgradeExperience = escuadron[0].XP;
                 perfilCampania.Statistics.LastPlayedUtc = DateTimeOffset.UtcNow;
             }
 
@@ -1617,23 +1623,26 @@ namespace NexusForms
             ActualizarCentroOperaciones();
         }
 
-        private static bool IncrementarBotiquin(JugadorActivo jugador)
+        private bool IncrementarBotiquin(JugadorActivo jugador)
         {
             jugador.Botiquines++;
+            perfilCampania.BonusBotiquines = Math.Min(20, perfilCampania.BonusBotiquines + 1);
             return true;
         }
 
-        private static bool MejorarCapacidadEnergia(JugadorActivo jugador)
+        private bool MejorarCapacidadEnergia(JugadorActivo jugador)
         {
             jugador.Entidad.EnergiaMaxima += 20;
             jugador.Entidad.Energia = jugador.Entidad.EnergiaMaxima;
+            perfilCampania.BonusMaxEnergy += 20;
             return true;
         }
 
-        private static bool IncrementarEscudo(JugadorActivo jugador)
+        private bool IncrementarEscudo(JugadorActivo jugador)
         {
             jugador.EscudoPersistente += 60;
             jugador.Escudo += 60;
+            perfilCampania.BonusShield += 60;
             return true;
         }
 
@@ -1643,6 +1652,7 @@ namespace NexusForms
             if (escuadron.Count > 0)
             {
                 perfilCampania.Credits = escuadron[0].Creditos;
+                perfilCampania.UpgradeExperience = escuadron[0].XP;
                 perfilCampania.OperativeClass = escuadron[0].Clase.Nombre;
                 perfilCampania.EquippedWeaponId = "W" + (escuadron[0].Arma.IdVisual + 1).ToString("00");
             }
@@ -1843,6 +1853,7 @@ namespace NexusForms
                 j.Entidad.Salud = j.Entidad.SaludMaxima;
                 j.Entidad.Energia = j.Entidad.EnergiaMaxima;
                 j.Escudo = j.EscudoPersistente;
+                j.Botiquines = 3 + perfilCampania.BonusBotiquines;
                 j.TurnosDesangrado = 0;
                 j.CombustibleJetpack = 0;
                 j.PosX = 85f + (i * 55f);
