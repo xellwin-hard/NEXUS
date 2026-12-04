@@ -24,3 +24,14 @@ jobs:
 
       - name: Build
         run: dotnet build NEXUS.slnx --configuration Release --no-restore
+
+      - name: Publish Windows x64 candidate
+        run: dotnet publish NEXUS.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/NEXUS-win-x64
+
+      - name: Upload RC build
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-RC1-win-x64
+          path: artifacts/NEXUS-win-x64/
+          if-no-files-found: error
+          retention-days: 14
