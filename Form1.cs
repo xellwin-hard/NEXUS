@@ -187,6 +187,9 @@ namespace NexusForms
         private int idJugadorSql = 0;
         private string misionActualId = "M01";
         private bool sonidoActivado = true;
+        private CheckBox chkSonidoSettings = null!;
+        private CheckBox chkPantallaCompletaSettings = null!;
+        private ComboBox cmbDificultadSettings = null!;
 
         private Label lblTextoIntro = null!;
         private string textoIntroCompleto = "";
@@ -1304,10 +1307,10 @@ namespace NexusForms
             Button btnDificil = CrearBotonNeon("DIFÍCIL", new Point(740, 14), new Size(105, 38), Color.FromArgb(255, 85, 95));
             Button btnExtremo = CrearBotonNeon("EXTREMO", new Point(855, 14), new Size(110, 38), Color.Magenta);
 
-            btnFacil.Click += (s, e) => { dificultad = "FÁCIL"; multDificultad = 0.85; lblDificultadActual.Text = "DIFICULTAD: FÁCIL (Enemigos estándar)"; lblDificultadActual.ForeColor = Color.FromArgb(80, 250, 123); };
-            btnMedio.Click += (s, e) => { dificultad = "INTERMEDIO"; multDificultad = 1.15; lblDificultadActual.Text = "DIFICULTAD: INTERMEDIO (Jefe Final en Oleada 3)"; lblDificultadActual.ForeColor = Color.Gold; };
-            btnDificil.Click += (s, e) => { dificultad = "DIFÍCIL"; multDificultad = 1.75; lblDificultadActual.Text = "DIFICULTAD: DIFÍCIL (Jefe Gigante con Mega Ataques)"; lblDificultadActual.ForeColor = Color.FromArgb(255, 85, 95); };
-            btnExtremo.Click += (s, e) => { dificultad = "EXTREMO"; multDificultad = 2.35; lblDificultadActual.Text = "EXTREMO: 3 JEFES FINALES (OLEADAS 3, 4 Y 5)"; lblDificultadActual.ForeColor = Color.Magenta; };
+            btnFacil.Click += (s, e) => EstablecerDificultad("FÁCIL", 0.85, Color.FromArgb(80, 250, 123));
+            btnMedio.Click += (s, e) => EstablecerDificultad("INTERMEDIO", 1.15, Color.Gold);
+            btnDificil.Click += (s, e) => EstablecerDificultad("DIFÍCIL", 1.75, Color.FromArgb(255, 85, 95));
+            btnExtremo.Click += (s, e) => EstablecerDificultad("EXTREMO", 2.35, Color.Magenta);
 
             pnlDif.Controls.AddRange(new Control[] { lblDificultadActual, btnFacil, btnMedio, btnDificil, btnExtremo });
             Button btnOperaciones = CrearBotonNeon("CENTRO DE OPERACIONES", new Point(35, 82), new Size(200, 42), Color.FromArgb(189, 147, 249));
@@ -1426,7 +1429,7 @@ namespace NexusForms
             tabInventario.Controls.AddRange(new Control[] { lstInventarioCampania, lstLogrosCampania, usar });
 
             TabPage tabAjustes = new TabPage("AJUSTES");
-            CheckBox chkSonido = new CheckBox
+            chkSonidoSettings = new CheckBox
             {
                 Text = "EFECTOS DE SONIDO ACTIVADOS",
                 Checked = perfilCampania.Settings.SoundEnabled,
@@ -1436,13 +1439,13 @@ namespace NexusForms
                 BackColor = Color.Transparent,
                 Font = new Font("Consolas", 11F, FontStyle.Bold)
             };
-            chkSonido.CheckedChanged += (s, e) =>
+            chkSonidoSettings.CheckedChanged += (s, e) =>
             {
-                sonidoActivado = chkSonido.Checked;
+                sonidoActivado = chkSonidoSettings.Checked;
                 perfilCampania.Settings.SoundEnabled = sonidoActivado;
                 GuardarPerfilCampania(false);
             };
-            CheckBox chkPantallaCompleta = new CheckBox
+            chkPantallaCompletaSettings = new CheckBox
             {
                 Text = "PANTALLA COMPLETA",
                 Checked = perfilCampania.Settings.FullScreen,
@@ -1452,10 +1455,10 @@ namespace NexusForms
                 BackColor = Color.Transparent,
                 Font = new Font("Consolas", 11F, FontStyle.Bold)
             };
-            chkPantallaCompleta.CheckedChanged += (s, e) =>
+            chkPantallaCompletaSettings.CheckedChanged += (s, e) =>
             {
-                perfilCampania.Settings.FullScreen = chkPantallaCompleta.Checked;
-                AplicarModoPantalla(chkPantallaCompleta.Checked);
+                perfilCampania.Settings.FullScreen = chkPantallaCompletaSettings.Checked;
+                AplicarModoPantalla(chkPantallaCompletaSettings.Checked);
                 GuardarPerfilCampania(false);
             };
             Label lblDifAjustes = new Label
@@ -1466,7 +1469,7 @@ namespace NexusForms
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 11F, FontStyle.Bold)
             };
-            ComboBox cmbDificultadAjustes = new ComboBox
+            cmbDificultadSettings = new ComboBox
             {
                 Location = new Point(35, 195),
                 Size = new Size(320, 34),
@@ -1475,11 +1478,11 @@ namespace NexusForms
                 ForeColor = Color.Gold,
                 Font = new Font("Consolas", 11F, FontStyle.Bold)
             };
-            cmbDificultadAjustes.Items.AddRange(new object[] { "FÁCIL", "INTERMEDIO", "DIFÍCIL", "EXTREMO" });
-            cmbDificultadAjustes.SelectedItem = perfilCampania.Settings.Difficulty;
-            cmbDificultadAjustes.SelectedIndexChanged += (s, e) =>
+            cmbDificultadSettings.Items.AddRange(new object[] { "FÁCIL", "INTERMEDIO", "DIFÍCIL", "EXTREMO" });
+            cmbDificultadSettings.SelectedItem = perfilCampania.Settings.Difficulty;
+            cmbDificultadSettings.SelectedIndexChanged += (s, e) =>
             {
-                if (cmbDificultadAjustes.SelectedItem is not string nueva) return;
+                if (cmbDificultadSettings.SelectedItem is not string nueva) return;
                 perfilCampania.Settings.Difficulty = nueva;
                 dificultad = nueva;
                 multDificultad = nueva switch
@@ -1501,7 +1504,7 @@ namespace NexusForms
                 ForeColor = Color.Silver,
                 Font = new Font("Consolas", 10F)
             };
-            tabAjustes.Controls.AddRange(new Control[] { chkSonido, chkPantallaCompleta, lblDifAjustes, cmbDificultadAjustes, lblAyudaAjustes });
+            tabAjustes.Controls.AddRange(new Control[] { chkSonidoSettings, chkPantallaCompletaSettings, lblDifAjustes, cmbDificultadSettings, lblAyudaAjustes });
 
             tabs.TabPages.Add(tabCampania);
             tabs.TabPages.Add(tabTienda);
@@ -1509,6 +1512,19 @@ namespace NexusForms
             tabs.TabPages.Add(tabAjustes);
             pnlOperaciones.Controls.AddRange(new Control[] { titulo, lblResumenCampania, volver, tabs });
             this.Controls.Add(pnlOperaciones);
+        }
+
+        private void EstablecerDificultad(string nombre, double multiplicador, Color color)
+        {
+            dificultad = nombre;
+            multDificultad = multiplicador;
+            perfilCampania.Settings.Difficulty = nombre;
+            lblDificultadActual.Text = nombre == "EXTREMO"
+                ? "EXTREMO: 3 JEFES FINALES (OLEADAS 3, 4 Y 5)"
+                : "DIFICULTAD: " + nombre;
+            lblDificultadActual.ForeColor = color;
+            if (cmbDificultadSettings != null) cmbDificultadSettings.SelectedItem = nombre;
+            GuardarPerfilCampania(false);
         }
 
         private void AplicarModoPantalla(bool pantallaCompleta)
@@ -1581,6 +1597,10 @@ namespace NexusForms
                 _ => 2.35
             };
             AplicarModoPantalla(perfilCampania.Settings.FullScreen);
+            if (chkSonidoSettings != null) chkSonidoSettings.Checked = sonidoActivado;
+            if (chkPantallaCompletaSettings != null) chkPantallaCompletaSettings.Checked = perfilCampania.Settings.FullScreen;
+            if (cmbDificultadSettings != null) cmbDificultadSettings.SelectedItem = dificultad;
+            if (lblDificultadActual != null) lblDificultadActual.Text = "DIFICULTAD: " + dificultad;
             ActualizarCentroOperaciones();
         }
 
