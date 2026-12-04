@@ -88,8 +88,9 @@ public sealed class GameSettings
     public float MusicVolume { get; set; } = 0.65f;
     public float EffectsVolume { get; set; } = 0.85f;
     public bool FullScreen { get; set; }
+    public bool SoundEnabled { get; set; } = true;
     public bool ShowDamageNumbers { get; set; } = true;
-    public string Difficulty { get; set; } = "Normal";
+    public string Difficulty { get; set; } = "INTERMEDIO";
     public string Language { get; set; } = "es";
     public string ControlsPreset { get; set; } = "Default";
 
@@ -98,8 +99,8 @@ public sealed class GameSettings
         MasterVolume = Math.Clamp(MasterVolume, 0f, 1f);
         MusicVolume = Math.Clamp(MusicVolume, 0f, 1f);
         EffectsVolume = Math.Clamp(EffectsVolume, 0f, 1f);
-        if (Difficulty is not ("Fácil" or "Normal" or "Difícil" or "Extremo"))
-            Difficulty = "Normal";
+        if (Difficulty is not ("FÁCIL" or "INTERMEDIO" or "DIFÍCIL" or "EXTREMO"))
+            Difficulty = "INTERMEDIO";
     }
 }
 
