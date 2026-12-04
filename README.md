@@ -84,3 +84,48 @@ Axel Erwin Pozo Teran
 ## Repositorio
 
 https://github.com/xellwin-hard/NEXUS
+
+
+## Release Candidate 1 — v1.0.0-rc.1
+
+Esta versión candidata se prepara para pruebas académicas de QA. Incluye la interfaz Windows Forms, campaña y progresión, inventario, suministros, logros, guardado local de perfil y sincronización opcional de perfil con SQL Server.
+
+### Requisitos
+- Windows 10/11 de 64 bits.
+- .NET 10 SDK para compilar desde el código.
+- SQL Server y SSMS solo si se desea probar la sincronización remota.
+
+### Compilar y ejecutar
+Desde la carpeta raíz del repositorio, en PowerShell:
+
+```powershell
+dotnet restore NEXUS.slnx
+dotnet build NEXUS.slnx --configuration Release
+dotnet run --project NEXUS.csproj --configuration Release
+```
+
+También se puede abrir `NEXUS.slnx` en Visual Studio compatible con .NET 10 y ejecutar el proyecto NEXUS.
+
+### Configuración opcional de SQL Server
+1. Abrir SSMS y ejecutar, en este orden, `database/NEXUS_DB.sql`, `database/02_ampliacion_partidas.sql` y `database/03_perfiles_nexus.sql`.
+2. Crear una variable de entorno de usuario llamada `NEXUS_SQL_CONNECTION` con la cadena de conexión del servidor de pruebas.
+3. Reiniciar la terminal o Visual Studio para que lea la variable.
+4. No subir cadenas de conexión ni contraseñas al repositorio.
+
+El juego puede utilizar el guardado local JSON cuando SQL Server no está configurado o no está disponible. Para la prueba básica no se proporciona un usuario SQL compartido: cada evaluador debe usar su propia configuración local o probar el modo sin SQL.
+
+### Pruebas sugeridas
+- Crear un perfil y avanzar en la campaña.
+- Guardar, cerrar la aplicación y volver a abrirla.
+- Revisar inventario, progreso y logros.
+- Si SQL está configurado, comprobar el registro de perfil en `dbo.PerfilesNEXUS`.
+- Probar el modo sin conexión a SQL.
+
+### Limitaciones conocidas
+- La integración de `PartidaRepository` con todo el estado de la partida en el formulario necesita una prueba de extremo a extremo.
+- La persistencia SQL requiere que el evaluador configure su propia conexión y ejecute los scripts.
+- No se incluye todavía un instalador comercial firmado.
+- La compatibilidad visual y el rendimiento deben probarse en distintos equipos Windows.
+- La compilación automatizada no reemplaza la prueba manual de juego ni confirma la recuperación de cada dato.
+
+Consulta [ENGINEERING_REVIEW.md](ENGINEERING_REVIEW.md) y [CONTROL_CALIDAD_LANZAMIENTO.md](docs/CONTROL_CALIDAD_LANZAMIENTO.md) para el detalle técnico.
