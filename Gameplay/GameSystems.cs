@@ -18,7 +18,11 @@ public sealed class GameProfile
     public string OperativeClass { get; set; } = "VANGUARD";
     public int PlayerLevel { get; set; } = 1;
     public int Experience { get; set; }
+    public int UpgradeExperience { get; set; }
     public int Credits { get; set; } = 180;
+    public int BonusMaxEnergy { get; set; }
+    public int BonusShield { get; set; }
+    public int BonusBotiquines { get; set; }
     public int CurrentChapter { get; set; } = 1;
     public string CurrentMissionId { get; set; } = "M01";
     public string SelectedSectorId { get; set; } = "SECTOR-01";
@@ -39,7 +43,11 @@ public sealed class GameProfile
         PlayerName = string.IsNullOrWhiteSpace(PlayerName) ? "Explorador" : PlayerName.Trim();
         PlayerLevel = Math.Max(1, PlayerLevel);
         Experience = Math.Max(0, Experience);
+        UpgradeExperience = Math.Max(0, UpgradeExperience);
         Credits = Math.Max(0, Credits);
+        BonusMaxEnergy = Math.Max(0, BonusMaxEnergy);
+        BonusShield = Math.Max(0, BonusShield);
+        BonusBotiquines = Math.Clamp(BonusBotiquines, 0, 20);
         Health = Math.Clamp(Health, 0, 100);
         Energy = Math.Clamp(Energy, 0, 100);
         Inventory ??= new();
